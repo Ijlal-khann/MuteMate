@@ -8,9 +8,12 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:mutemate/services/supabase_service.dart';
 import 'package:mutemate/services/avatar_service.dart';
 import 'package:mutemate/services/shop_service.dart';
+import 'package:mutemate/services/signbuddy_service.dart';
+import 'package:mutemate/config/app_config.dart';
 import 'package:mutemate/models/user_model.dart';
 import 'package:mutemate/models/avatar_models.dart';
 import 'package:mutemate/widgets/avatar_renderer.dart';
+import 'package:mutemate/screens/signbuddy_chat_screen.dart';
 
 class ParentDashboardScreen extends StatefulWidget {
   static const String routeName = '/parent-dashboard';
@@ -344,7 +347,31 @@ class _ParentDashboardScreenState extends State<ParentDashboardScreen> {
             icon: const Icon(Icons.smart_toy_outlined, size: 20),
             label: const Text('SignBuddy AI Assistant'),
             onPressed: () {
-              Navigator.pushNamed(context, SignBuddyAiScreen.routeName);
+              showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                backgroundColor: Colors.transparent,
+                builder: (context) => DraggableScrollableSheet(
+                  initialChildSize: 0.9,
+                  maxChildSize: 0.95,
+                  minChildSize: 0.5,
+                  builder: (context, scrollController) => Container(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).scaffoldBackgroundColor,
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                      child: SignBuddyChatScreen(
+                        signBuddyService: SignBuddyService(
+                          supabaseUrl: AppConfig.activeUrl,
+                          supabaseAnonKey: AppConfig.useLocalFunctions ? null : AppConfig.supabaseAnonKey,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
             },
             style: ElevatedButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),
