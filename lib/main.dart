@@ -32,6 +32,7 @@ import 'package:mutemate/screens/avatar_gift_screen.dart';
 import 'package:mutemate/screens/avatar_gallery_screen.dart';
 import 'package:mutemate/screens/avatar_customizer_screen.dart';
 import 'package:mutemate/screens/my_customizations_screen.dart';
+import 'package:mutemate/screens/sign_match_game_screen.dart';
 import 'package:mutemate/services/app_preferences.dart';
 import 'package:mutemate/services/supabase_service.dart';
 import 'package:mutemate/config/supabase_config.dart';
@@ -99,6 +100,7 @@ class MyApp extends StatelessWidget {
         AvatarGalleryScreen.routeName: (_) => const AvatarGalleryScreen(),
         AvatarCustomizerScreen.routeName: (_) => const AvatarCustomizerScreen(),
         MyCustomizationsScreen.routeName: (_) => const MyCustomizationsScreen(),
+        SignMatchGameScreen.routeName: (_) => const SignMatchGameScreen(),
     };
 
     return MaterialApp(

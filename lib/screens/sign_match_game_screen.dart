@@ -1,0 +1,325 @@
+import 'package:flutter/material.dart';
+import 'package:mutemate/models/game_card.dart';
+import 'package:mutemate/services/game_logic_service.dart';
+import 'package:mutemate/services/reward_service.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class SignMatchGameScreen extends StatefulWidget {
+  static const String routeName = '/sign-match-game';
+
+  const SignMatchGameScreen({super.key});
+
+  @override
+  State<SignMatchGameScreen> createState() => _SignMatchGameScreenState();
+}
+
+class _SignMatchGameScreenState extends State<SignMatchGameScreen> {
+  late List<GameCard> _cards;
+  final List<int> _selectedIndices = <int>[];
+  final Stopwatch _stopwatch = Stopwatch();
+  bool _timerStarted = false;
+  bool _isCheckingMatch = false;
+
+  int calculateGems(int seconds) {
+    if (seconds < 10) {
+      return 3;
+    }
+    if (seconds < 20) {
+      return 2;
+    }
+    return 1;
+  }
+
+  Future<void> _updateUserGems(int gems) async {
+    final String? userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) {
+      // ignore: avoid_print
+      print('No signed-in user; skipping gem sync.');
+      return;
+    }
+
+    try {
+      final bool ok = await RewardService.awardGems(
+        userId: userId,
+        gems: gems,
+        source: 'sign_match_game',
+        sourceId: 'level_1',
+        description: 'Earned $gems gems from Sign Matcher (Level 1)',
+      );
+      if (!ok) {
+        // ignore: avoid_print
+        print('Gem sync failed (awardGems returned false).');
+      }
+
+      // NOTE: You don't currently have a `public.user_progress` table yet.
+      // This will throw until you create it; we intentionally swallow that error
+      // so players can still exit the game.
+      await Supabase.instance.client.from('user_progress').upsert(
+        <String, dynamic>{
+          'user_id': userId,
+          'level_id': 1,
+          'gems_earned': gems,
+          'is_completed': true,
+          'updated_at': DateTime.now().toIso8601String(),
+        },
+        onConflict: 'user_id,level_id',
+      );
+    } catch (e) {
+      // ignore: avoid_print
+      print('Failed to sync gems/progress to Supabase: $e');
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _cards = GameLogicService.generateLevel(1);
+  }
+
+  void _onCardTapped(int index) {
+    final GameCard card = _cards[index];
+
+    if (card.isMatched || _selectedIndices.length == 2 || _isCheckingMatch) {
+      return;
+    }
+
+    if (_selectedIndices.contains(index)) {
+      return;
+    }
+
+    if (!_timerStarted) {
+      _timerStarted = true;
+      _stopwatch.start();
+    }
+
+    setState(() {
+      card.isFlipped = true;
+      _selectedIndices.add(index);
+    });
+
+    if (_selectedIndices.length == 2) {
+      _checkForMatch();
+    }
+  }
+
+  Future<void> _checkForMatch() async {
+    _isCheckingMatch = true;
+
+    final int firstIndex = _selectedIndices[0];
+    final int secondIndex = _selectedIndices[1];
+
+    final GameCard firstCard = _cards[firstIndex];
+    final GameCard secondCard = _cards[secondIndex];
+
+    if (firstCard.matchId == secondCard.matchId) {
+      setState(() {
+        firstCard.isMatched = true;
+        secondCard.isMatched = true;
+        _selectedIndices.clear();
+      });
+
+      final bool allMatched = _cards.every((GameCard c) => c.isMatched);
+      if (allMatched) {
+        _stopwatch.stop();
+        final int seconds = _stopwatch.elapsed.inSeconds;
+        final int gems = calculateGems(seconds);
+
+        // ignore: avoid_print
+        print(
+          'Sign Match Game completed in $seconds seconds with $gems gems',
+        );
+
+        // Fire-and-forget sync; don't block the victory dialog/exit on network.
+        _updateUserGems(gems);
+
+        if (!mounted) {
+          _isCheckingMatch = false;
+          return;
+        }
+
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (BuildContext context) {
+            return AlertDialog(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(24),
+              ),
+              backgroundColor: const Color(0xFFFFF9C4),
+              title: const Text(
+                'Great Job!',
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 22,
+                  color: Color(0xFFFB8C00),
+                ),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Text(
+                    'You finished in $seconds seconds',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: List<Widget>.generate(
+                      gems,
+                      (int index) => const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 4),
+                        child: Icon(
+                          Icons.diamond,
+                          color: Color(0xFF42A5F5),
+                          size: 30,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              actions: <Widget>[
+                TextButton(
+                  style: TextButton.styleFrom(
+                    backgroundColor: const Color(0xFF66BB6A),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 10,
+                    ),
+                  ),
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    Navigator.of(context).pop();
+                  },
+                  child: const Text(
+                    'Collect & Exit',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      }
+    } else {
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        _cards[firstIndex].isFlipped = false;
+        _cards[secondIndex].isFlipped = false;
+        _selectedIndices.clear();
+      });
+    }
+
+    _isCheckingMatch = false;
+  }
+
+  Widget _buildCard(GameCard card, int index) {
+    final bool showFront = card.isFlipped || card.isMatched;
+    final bool isMatched = card.isMatched;
+
+    return GestureDetector(
+      onTap: () => _onCardTapped(index),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        margin: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(15),
+          border: isMatched
+              ? Border.all(color: Colors.greenAccent, width: 4)
+              : null,
+          boxShadow: <BoxShadow>[
+            BoxShadow(
+              color: Colors.black.withOpacity(0.08),
+              blurRadius: 8,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(15),
+          child: ColoredBox(
+            color: Colors.white,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: showFront
+                  ? Container(
+                      key: const ValueKey<String>('front'),
+                      color: isMatched ? Colors.green.withOpacity(0.1) : Colors.white,
+                      alignment: Alignment.center,
+                      child: Image.asset(
+                        card.assetPath,
+                        fit: BoxFit.contain,
+                        errorBuilder: (
+                          BuildContext context,
+                          Object error,
+                          StackTrace? stackTrace,
+                        ) {
+                          return const Icon(
+                            Icons.image_not_supported_outlined,
+                            size: 40,
+                            color: Colors.grey,
+                          );
+                        },
+                      ),
+                    )
+                  : Container(
+                      key: const ValueKey<String>('back'),
+                      color: Colors.blueAccent,
+                      alignment: Alignment.center,
+                      child: const Text(
+                        '?',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 32,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Sign Matcher'),
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Center(
+          child: GridView.builder(
+            itemCount: _cards.length,
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+            ),
+            itemBuilder: (BuildContext context, int index) {
+              final GameCard card = _cards[index];
+              return _buildCard(card, index);
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
