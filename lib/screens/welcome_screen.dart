@@ -20,7 +20,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   final List<WelcomePageData> _pages = [
     WelcomePageData(
-      title: 'Welcome to MuteMate!',
+      title: 'Welcome to MuteMate! (Auto-Update Test)',
       description: 'Your interactive companion for learning sign language in a fun and engaging way.',
       icon: Icons.handshake_rounded,
       color: const Color(0xFF64B5F6),
