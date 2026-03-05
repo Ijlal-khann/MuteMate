@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:mutemate/screens/sign_match_game_screen.dart';
+import 'package:mutemate/screens/level_map_screen.dart';
 import 'package:mutemate/utils/responsive_helper.dart';
 
 class FeatureGamesScreen extends StatelessWidget {
@@ -78,7 +78,7 @@ class FeatureGamesScreen extends StatelessWidget {
             description: 'Match signs to words.',
             color: pink,
             onTap: () {
-              Navigator.of(context).pushNamed(SignMatchGameScreen.routeName);
+              Navigator.of(context).pushNamed(LevelMapScreen.routeName);
             },
           ),
           SizedBox(height: ResponsiveHelper.responsiveSpacing(context, mobile: 10, tablet: 12, desktop: 14)),

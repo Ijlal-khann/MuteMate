@@ -28,16 +28,16 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen> {
   bool _isCheckingMatch = false;
 
   int calculateGems(int seconds) {
-    if (seconds < 10) {
+    if (seconds < 20) {
       return 3;
     }
-    if (seconds < 20) {
+    if (seconds < 40) {
       return 2;
     }
     return 1;
   }
 
-  Future<void> _updateUserGems(int gems) async {
+  Future<void> _updateUserGems(int gems, int seconds) async {
     final String? userId = Supabase.instance.client.auth.currentUser?.id;
     if (userId == null) {
       // ignore: avoid_print
@@ -68,6 +68,7 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen> {
           'level_id': _levelNumber,
           'gems_earned': gems,
           'is_completed': true,
+          'completion_time_seconds': seconds,
           'updated_at': DateTime.now().toIso8601String(),
         },
         onConflict: 'user_id,level_id',
@@ -139,7 +140,7 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen> {
         );
 
         // Fire-and-forget sync; don't block the victory dialog/exit on network.
-        _updateUserGems(gems);
+        _updateUserGems(gems, seconds);
 
         if (!mounted) {
           _isCheckingMatch = false;
