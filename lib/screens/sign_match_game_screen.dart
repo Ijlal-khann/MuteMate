@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:mutemate/models/game_card.dart';
 import 'package:mutemate/services/game_logic_service.dart';
 import 'package:mutemate/services/reward_service.dart';
+import 'package:mutemate/services/sound_service.dart';
+import 'package:mutemate/widgets/confetti_widget.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SignMatchGameScreen extends StatefulWidget {
@@ -26,6 +28,7 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen> {
   final Stopwatch _stopwatch = Stopwatch();
   bool _timerStarted = false;
   bool _isCheckingMatch = false;
+  bool _showConfetti = false;
 
   int calculateGems(int seconds) {
     if (seconds < 20) {
@@ -128,6 +131,10 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen> {
         _selectedIndices.clear();
       });
 
+      // Placeholder sound hook for a successful match.
+      // Later this can play a real "ding" sound.
+      SoundService.playMatch();
+
       final bool allMatched = _cards.every((GameCard c) => c.isMatched);
       if (allMatched) {
         _stopwatch.stop();
@@ -141,6 +148,12 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen> {
 
         // Fire-and-forget sync; don't block the victory dialog/exit on network.
         _updateUserGems(gems, seconds);
+
+        // Trigger win sound and confetti celebration.
+        SoundService.playWin();
+        setState(() {
+          _showConfetti = true;
+        });
 
         if (!mounted) {
           _isCheckingMatch = false;
@@ -241,68 +254,93 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen> {
     final bool showFront = card.isFlipped || card.isMatched;
     final bool isMatched = card.isMatched;
 
-    return GestureDetector(
-      onTap: () => _onCardTapped(index),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        margin: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(15),
-          border: isMatched
-              ? Border.all(color: Colors.greenAccent, width: 4)
-              : null,
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: Colors.black.withOpacity(0.08),
-              blurRadius: 8,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(15),
-          child: ColoredBox(
-            color: Colors.white,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: showFront
-                  ? Container(
-                      key: const ValueKey<String>('front'),
-                      color: isMatched ? Colors.green.withOpacity(0.1) : Colors.white,
-                      alignment: Alignment.center,
-                      child: Image.asset(
-                        card.assetPath,
-                        fit: BoxFit.contain,
-                        errorBuilder: (
-                          BuildContext context,
-                          Object error,
-                          StackTrace? stackTrace,
-                        ) {
-                          return const Icon(
-                            Icons.image_not_supported_outlined,
-                            size: 40,
-                            color: Colors.grey,
-                          );
-                        },
-                      ),
-                    )
-                  : Container(
-                      key: const ValueKey<String>('back'),
-                      color: Colors.blueAccent,
-                      alignment: Alignment.center,
-                      child: const Text(
-                        '?',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 32,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
+    final double targetScale = isMatched ? 1.2 : 1.0;
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.8, end: 1.0),
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.elasticOut,
+      builder: (BuildContext context, double value, Widget? child) {
+        return GestureDetector(
+          onTap: () => _onCardTapped(index),
+          child: AnimatedScale(
+            scale: value * targetScale,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOut,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              margin: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(30),
+                border: isMatched
+                    ? Border.all(color: Colors.greenAccent, width: 4)
+                    : null,
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: isMatched
+                        ? Colors.greenAccent.withOpacity(0.6)
+                        : Colors.black.withOpacity(0.08),
+                    blurRadius: isMatched ? 16 : 8,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(30),
+                child: ColoredBox(
+                  color: Colors.white,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    child: showFront
+                        ? Container(
+                            key: const ValueKey<String>('front'),
+                            color: isMatched
+                                ? Colors.green.withOpacity(0.12)
+                                : Colors.white,
+                            alignment: Alignment.center,
+                            child: Image.asset(
+                              card.assetPath,
+                              fit: BoxFit.contain,
+                              errorBuilder: (
+                                BuildContext context,
+                                Object error,
+                                StackTrace? stackTrace,
+                              ) {
+                                return const Icon(
+                                  Icons.image_not_supported_outlined,
+                                  size: 40,
+                                  color: Colors.grey,
+                                );
+                              },
+                            ),
+                          )
+                        : Container(
+                            key: const ValueKey<String>('back'),
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: <Color>[
+                                  Color(0xFF64B5F6),
+                                  Color(0xFFBA68C8),
+                                ],
+                              ),
+                            ),
+                            alignment: Alignment.center,
+                            child: const Text(
+                              '?',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 32,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                  ),
+                ),
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -311,23 +349,51 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Sign Matcher'),
+        backgroundColor: const Color(0xFFFF8A80),
       ),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Center(
-          child: GridView.builder(
-            itemCount: _cards.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
+      body: Stack(
+        children: <Widget>[
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: <Color>[
+                  Color(0xFFFFF3E0),
+                  Color(0xFFE1BEE7),
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
             ),
-            itemBuilder: (BuildContext context, int index) {
-              final GameCard card = _cards[index];
-              return _buildCard(card, index);
-            },
           ),
-        ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Center(
+              child: GridView.builder(
+                itemCount: _cards.length,
+                gridDelegate:
+                    const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                ),
+                itemBuilder: (BuildContext context, int index) {
+                  final GameCard card = _cards[index];
+                  return _buildCard(card, index);
+                },
+              ),
+            ),
+          ),
+          if (_showConfetti)
+            ConfettiWidget(
+              isActive: true,
+              duration: const Duration(seconds: 3),
+              onComplete: () {
+                setState(() {
+                  _showConfetti = false;
+                });
+              },
+            ),
+        ],
       ),
     );
   }

@@ -131,41 +131,54 @@ class _LevelMapScreenState extends State<LevelMapScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Sign Match Levels'),
+        backgroundColor: const Color(0xFF64B5F6),
       ),
-      body: FutureBuilder<List<_LevelViewModel>>(
-        future: _levelsFuture,
-        builder: (BuildContext context,
-            AsyncSnapshot<List<_LevelViewModel>> snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return Center(
-              child: Text(
-                'Error loading levels',
-                style: Theme.of(context).textTheme.bodyLarge,
-              ),
-            );
-          }
-          final List<_LevelViewModel> levels = snapshot.data ?? <_LevelViewModel>[];
-          return GridView.builder(
-            padding: const EdgeInsets.all(16),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 12,
-              mainAxisSpacing: 12,
-              childAspectRatio: 3 / 4,
-            ),
-            itemCount: levels.length,
-            itemBuilder: (BuildContext context, int index) {
-              final _LevelViewModel level = levels[index];
-              return _LevelCard(
-                level: level,
-                onTap: () => _openLevel(level),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: <Color>[
+              Color(0xFFE3F2FD),
+              Color(0xFFE1BEE7),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: FutureBuilder<List<_LevelViewModel>>(
+          future: _levelsFuture,
+          builder: (BuildContext context,
+              AsyncSnapshot<List<_LevelViewModel>> snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              return Center(
+                child: Text(
+                  'Error loading levels',
+                  style: Theme.of(context).textTheme.bodyLarge,
+                ),
               );
-            },
-          );
-        },
+            }
+            final List<_LevelViewModel> levels = snapshot.data ?? <_LevelViewModel>[];
+            return GridView.builder(
+              padding: const EdgeInsets.all(16),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                childAspectRatio: 3 / 4,
+              ),
+              itemCount: levels.length,
+              itemBuilder: (BuildContext context, int index) {
+                final _LevelViewModel level = levels[index];
+                return _LevelCard(
+                  level: level,
+                  onTap: () => _openLevel(level),
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }
@@ -219,8 +232,16 @@ class _LevelCard extends StatelessWidget {
         opacity: locked ? 0.5 : 1.0,
         child: Container(
           decoration: BoxDecoration(
-            color: locked ? Colors.grey.shade300 : Colors.white,
-            borderRadius: BorderRadius.circular(20),
+            gradient: locked
+                ? null
+                : const LinearGradient(
+                    colors: <Color>[
+                      Color(0xFFFFCDD2),
+                      Color(0xFFFFF59D),
+                    ],
+                  ),
+            color: locked ? Colors.grey.shade300 : null,
+            borderRadius: BorderRadius.circular(30),
             border: Border.all(
               color: locked ? Colors.grey.shade400 : const Color(0xFFFF8A80),
               width: 2,
@@ -286,7 +307,7 @@ class _LevelCard extends StatelessWidget {
                     backgroundColor: const Color(0xFFFF6B6B),
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(30),
                     ),
                   ),
                   child: const Text(
