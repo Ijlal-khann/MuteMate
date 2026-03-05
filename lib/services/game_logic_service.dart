@@ -3,30 +3,38 @@ import '../models/game_card.dart';
 
 class GameLogicService {
   static const Map<int, List<String>> levelRegistry = {
-    1: ['apple', 'bed', 'glass'],
+    // Level 1: People
+    1: ['me', 'you', 'friend'],
+    // Level 2: Emotions
+    2: ['happy', 'bored', 'shocked'],
+    // Level 3: Animals
+    3: ['cat', 'dog', 'bird'],
+    // Level 4: Needs
+    4: ['help', 'please', 'thankyou'],
+    // Level 5: Objects/Food
+    5: ['bed', 'orange', 'glass'],
   };
 
   static List<GameCard> generateLevel(int levelNumber) {
     final keys = levelRegistry[levelNumber] ?? [];
     List<GameCard> cards = [];
 
-    for (var key in keys) {
-      // For now use a shared placeholder asset that exists in pubspec.
-      const placeholderAsset = 'assets/logo.png';
+    for (final key in keys) {
+      final String assetPath = 'assets/images/$key.jpg';
 
-      // Sign card
+      // Sign card (temporary: same JPG as picture)
       cards.add(GameCard(
         id: '${key}_sign',
         matchId: key,
-        assetPath: placeholderAsset,
+        assetPath: assetPath,
         type: CardType.sign,
       ));
 
-      // Image card
+      // Image card (same JPG)
       cards.add(GameCard(
         id: '${key}_image',
         matchId: key,
-        assetPath: placeholderAsset,
+        assetPath: assetPath,
         type: CardType.image,
       ));
     }

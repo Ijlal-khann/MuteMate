@@ -7,13 +7,20 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class SignMatchGameScreen extends StatefulWidget {
   static const String routeName = '/sign-match-game';
 
-  const SignMatchGameScreen({super.key});
+  /// Level number for the game (1–5).
+  final int levelNumber;
+
+  const SignMatchGameScreen({
+    super.key,
+    this.levelNumber = 1,
+  });
 
   @override
   State<SignMatchGameScreen> createState() => _SignMatchGameScreenState();
 }
 
 class _SignMatchGameScreenState extends State<SignMatchGameScreen> {
+  late final int _levelNumber;
   late List<GameCard> _cards;
   final List<int> _selectedIndices = <int>[];
   final Stopwatch _stopwatch = Stopwatch();
@@ -43,8 +50,9 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen> {
         userId: userId,
         gems: gems,
         source: 'sign_match_game',
-        sourceId: 'level_1',
-        description: 'Earned $gems gems from Sign Matcher (Level 1)',
+        sourceId: 'level_$_levelNumber',
+        description:
+            'Earned $gems gems from Sign Matcher (Level $_levelNumber)',
       );
       if (!ok) {
         // ignore: avoid_print
@@ -57,7 +65,7 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen> {
       await Supabase.instance.client.from('user_progress').upsert(
         <String, dynamic>{
           'user_id': userId,
-          'level_id': 1,
+          'level_id': _levelNumber,
           'gems_earned': gems,
           'is_completed': true,
           'updated_at': DateTime.now().toIso8601String(),
@@ -73,7 +81,8 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen> {
   @override
   void initState() {
     super.initState();
-    _cards = GameLogicService.generateLevel(1);
+    _levelNumber = widget.levelNumber.clamp(1, 5);
+    _cards = GameLogicService.generateLevel(_levelNumber);
   }
 
   void _onCardTapped(int index) {
