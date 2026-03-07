@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mutemate/screens/level_map_screen.dart';
+import 'package:mutemate/screens/stellar_map_screen.dart';
+import 'package:mutemate/screens/celestial_game_screen.dart';
 import 'package:mutemate/utils/responsive_helper.dart';
 
 class FeatureGamesScreen extends StatelessWidget {
@@ -71,6 +73,15 @@ class FeatureGamesScreen extends StatelessWidget {
       body: ListView(
         padding: ResponsiveHelper.responsivePadding(context),
         children: <Widget>[
+          _gameCard(
+            context: context,
+            icon: Icons.auto_awesome,
+            title: 'Celestial Connection',
+            description: 'Connect with the stars and leave a trail of stardust!',
+            color: const Color(0xFFFE5F75),
+            onTap: () => Navigator.pushNamed(context, StellarMapScreen.routeName),
+          ),
+          SizedBox(height: ResponsiveHelper.responsiveSpacing(context, mobile: 10, tablet: 12, desktop: 14)),
           _gameCard(
             context: context,
             icon: Icons.handshake_outlined,
