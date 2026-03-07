@@ -77,6 +77,8 @@ flutter:
     - assets/characters/points/
     - assets/characters/gems/
     - assets/logo.png
+    - assets/signs/
+    - assets/images/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

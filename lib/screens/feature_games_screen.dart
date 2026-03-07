@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:mutemate/screens/level_map_screen.dart';
 import 'package:mutemate/utils/responsive_helper.dart';
 
 class FeatureGamesScreen extends StatelessWidget {
@@ -15,10 +16,11 @@ class FeatureGamesScreen extends StatelessWidget {
     required String title,
     required String description,
     Color? color,
+    VoidCallback? onTap,
   }) {
     final Color base = color ?? red;
     return InkWell(
-      onTap: () {},
+      onTap: onTap,
       borderRadius: BorderRadius.circular(24),
       child: Ink(
         decoration: BoxDecoration(
@@ -75,6 +77,9 @@ class FeatureGamesScreen extends StatelessWidget {
             title: 'Sign Match Battle',
             description: 'Match signs to words.',
             color: pink,
+            onTap: () {
+              Navigator.of(context).pushNamed(LevelMapScreen.routeName);
+            },
           ),
           SizedBox(height: ResponsiveHelper.responsiveSpacing(context, mobile: 10, tablet: 12, desktop: 14)),
           _gameCard(
