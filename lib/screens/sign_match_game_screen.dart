@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mutemate/models/game_card.dart';
 import 'package:mutemate/services/game_logic_service.dart';
+import 'package:mutemate/utils/responsive_helper.dart';
 import 'package:mutemate/services/reward_service.dart';
 import 'package:mutemate/services/sound_service.dart';
 import 'package:mutemate/widgets/confetti_widget.dart';
@@ -269,7 +270,14 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen> {
             curve: Curves.easeOut,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 250),
-              margin: const EdgeInsets.all(8),
+              margin: EdgeInsets.all(
+                ResponsiveHelper.responsiveSpacing(
+                  context,
+                  mobile: 4,
+                  tablet: 8,
+                  desktop: 8,
+                ),
+              ),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(30),
                 border: isMatched
@@ -365,20 +373,57 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen> {
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Center(
-              child: GridView.builder(
-                itemCount: _cards.length,
-                gridDelegate:
-                    const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                ),
-                itemBuilder: (BuildContext context, int index) {
-                  final GameCard card = _cards[index];
-                  return _buildCard(card, index);
+          SafeArea(
+            child: Padding(
+              padding: ResponsiveHelper.responsivePadding(context),
+              child: LayoutBuilder(
+                builder:
+                    (BuildContext context, BoxConstraints constraints) {
+                  final int crossAxisCount =
+                      ResponsiveHelper.responsiveGridCount(
+                    context,
+                    mobile: 2,
+                    tablet: 3,
+                    desktop: 3,
+                  );
+                  final double spacing =
+                      ResponsiveHelper.responsiveSpacing(
+                    context,
+                    mobile: 10,
+                    tablet: 12,
+                    desktop: 16,
+                  );
+                  final double availableWidth = constraints.maxWidth -
+                      (spacing * (crossAxisCount - 1));
+                  final double cardWidth = availableWidth / crossAxisCount;
+                  final double availableHeight =
+                      MediaQuery.of(context).size.height -
+                          MediaQuery.of(context).padding.top -
+                          kToolbarHeight -
+                          32;
+                  final int rowCount =
+                      (_cards.length / crossAxisCount).ceil();
+                  final double totalSpacing = spacing * (rowCount - 1);
+                  final double cardHeight =
+                      (availableHeight - totalSpacing) / rowCount;
+                  final double childAspectRatio =
+                      (cardWidth / cardHeight).clamp(0.65, 1.15);
+
+                  return GridView.builder(
+                    padding: EdgeInsets.zero,
+                    itemCount: _cards.length,
+                    gridDelegate:
+                        SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: crossAxisCount,
+                      crossAxisSpacing: spacing,
+                      mainAxisSpacing: spacing,
+                      childAspectRatio: childAspectRatio,
+                    ),
+                    itemBuilder: (BuildContext context, int index) {
+                      final GameCard card = _cards[index];
+                      return _buildCard(card, index);
+                    },
+                  );
                 },
               ),
             ),

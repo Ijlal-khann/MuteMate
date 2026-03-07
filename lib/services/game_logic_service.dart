@@ -20,21 +20,22 @@ class GameLogicService {
     List<GameCard> cards = [];
 
     for (final key in keys) {
-      final String assetPath = 'assets/images/$key.jpg';
+      final String signPath = 'assets/signs/$key.gif';
+      final String imagePath = 'assets/images/$key.jpg';
 
-      // Sign card (temporary: same JPG as picture)
+      // Sign card (GIF of the sign)
       cards.add(GameCard(
         id: '${key}_sign',
         matchId: key,
-        assetPath: assetPath,
+        assetPath: signPath,
         type: CardType.sign,
       ));
 
-      // Image card (same JPG)
+      // Image card (JPG picture)
       cards.add(GameCard(
         id: '${key}_image',
         matchId: key,
-        assetPath: assetPath,
+        assetPath: imagePath,
         type: CardType.image,
       ));
     }
