@@ -48,6 +48,7 @@ dependencies:
   intl: ^0.18.1  # For date formatting
   camera: ^0.10.5  # Camera access for face enrollment/verification (mobile + web)
   google_mlkit_face_detection: ^0.13.1  # On-device face detection for Android/iOS
+  http: ^1.2.2      # For HTTP requests in SignBuddy
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
@@ -87,6 +88,8 @@ flutter:
     - assets/child_login.png
     - assets/parent_login.png
     - assets/certificate_template.png
+    - assets/signs/
+    - assets/images/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

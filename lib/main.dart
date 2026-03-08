@@ -35,6 +35,10 @@ import 'package:mutemate/screens/my_customizations_screen.dart';
 import 'package:mutemate/screens/face_enrollment_screen.dart';
 import 'package:mutemate/screens/face_verification_screen.dart';
 import 'package:mutemate/screens/settings_screen.dart';
+import 'package:mutemate/screens/level_map_screen.dart';
+import 'package:mutemate/screens/sign_match_game_screen.dart';
+import 'package:mutemate/screens/stellar_map_screen.dart';
+import 'package:mutemate/screens/celestial_game_screen.dart';
 import 'package:mutemate/services/app_preferences.dart';
 import 'package:mutemate/services/supabase_service.dart';
 import 'package:mutemate/config/supabase_config.dart';
@@ -105,6 +109,10 @@ class MyApp extends StatelessWidget {
         SettingsScreen.routeName: (_) => const SettingsScreen(),
         FaceEnrollmentScreen.routeName: (_) => const FaceEnrollmentScreen(),
         FaceVerificationScreen.routeName: (_) => const FaceVerificationScreen(),
+        LevelMapScreen.routeName: (_) => const LevelMapScreen(),
+        SignMatchGameScreen.routeName: (_) => const SignMatchGameScreen(),
+        StellarMapScreen.routeName: (_) => const StellarMapScreen(),
+        CelestialGameScreen.routeName: (_) => const CelestialGameScreen(),
     };
 
     return MaterialApp(

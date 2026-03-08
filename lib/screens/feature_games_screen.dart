@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:mutemate/screens/level_map_screen.dart';
+import 'package:mutemate/screens/stellar_map_screen.dart';
+import 'package:mutemate/screens/celestial_game_screen.dart';
 import 'package:mutemate/utils/responsive_helper.dart';
 
 class FeatureGamesScreen extends StatelessWidget {
@@ -15,10 +18,11 @@ class FeatureGamesScreen extends StatelessWidget {
     required String title,
     required String description,
     Color? color,
+    VoidCallback? onTap,
   }) {
     final Color base = color ?? red;
     return InkWell(
-      onTap: () {},
+      onTap: onTap,
       borderRadius: BorderRadius.circular(24),
       child: Ink(
         decoration: BoxDecoration(
@@ -71,10 +75,22 @@ class FeatureGamesScreen extends StatelessWidget {
         children: <Widget>[
           _gameCard(
             context: context,
+            icon: Icons.auto_awesome,
+            title: 'Celestial Connection',
+            description: 'Connect with the stars and leave a trail of stardust!',
+            color: const Color(0xFFFE5F75),
+            onTap: () => Navigator.pushNamed(context, StellarMapScreen.routeName),
+          ),
+          SizedBox(height: ResponsiveHelper.responsiveSpacing(context, mobile: 10, tablet: 12, desktop: 14)),
+          _gameCard(
+            context: context,
             icon: Icons.handshake_outlined,
             title: 'Sign Match Battle',
             description: 'Match signs to words.',
             color: pink,
+            onTap: () {
+              Navigator.of(context).pushNamed(LevelMapScreen.routeName);
+            },
           ),
           SizedBox(height: ResponsiveHelper.responsiveSpacing(context, mobile: 10, tablet: 12, desktop: 14)),
           _gameCard(
