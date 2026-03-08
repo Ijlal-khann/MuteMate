@@ -133,3 +133,8 @@ COMMENT ON COLUMN user_characters.is_selected IS 'Whether this character is curr
 
 
 
+
+
+
+
+

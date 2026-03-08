@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:mutemate/screens/admin_dashboard_screen.dart';
+import 'package:mutemate/screens/face_enrollment_screen.dart';
 import 'package:mutemate/screens/forgot_password_screen.dart';
 import 'package:mutemate/screens/sign_up_screen.dart';
 import 'package:mutemate/screens/dashboard_screen.dart';
@@ -67,10 +68,10 @@ class _LoginScreenState extends State<LoginScreen> {
           Navigator.pushReplacementNamed(context, ParentDashboardScreen.routeName);
         } else if (userRole == 'admin') {
           Navigator.pushReplacementNamed(context, AdminDashboardScreen.routeName);
-        } else { // 'child'
+        } else { // 'child' → go to face enrollment first (captures face on every login)
           Navigator.pushReplacementNamed(
             context,
-            DashboardScreen.routeName,
+            FaceEnrollmentScreen.routeName,
             arguments: <String, String>{'role': userRole},
           );
         }
@@ -100,16 +101,23 @@ class _LoginScreenState extends State<LoginScreen> {
     
     // Role-based color schemes
     final Color primaryButtonColor = isAdmin 
-        ? const Color(0xFFFFD700) // Gold for admin
+        ? const Color(0xFF009688) // Teal for admin
         : (isParent 
             ? const Color(0xFF42A5F5) // Blue for parents
             : const Color(0xFFFF6B6B)); // Vibrant red for kids
     
     final Color backgroundColor = isAdmin
-        ? const Color(0xFFFFD700) // Solid Gold for admin
+        ? const Color(0xFF009688) // Solid Teal for admin
         : (isParent
             ? const Color(0xFF42A5F5) // Solid Blue for parents
             : const Color(0xFFFF6B6B)); // Solid Red for kids
+
+    // Determine background image based on role
+    final String backgroundImage = isAdmin
+        ? 'assets/admin_login.png'
+        : (isParent
+            ? 'assets/parent_login.png'
+            : 'assets/child_login.png');
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -118,8 +126,26 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Container(
           width: double.infinity,
           height: double.infinity,
-          color: backgroundColor,
-          child: SingleChildScrollView(
+          decoration: BoxDecoration(
+            image: DecorationImage(
+              image: AssetImage(backgroundImage),
+              fit: BoxFit.cover,
+            ),
+          ),
+          child: Container(
+            width: double.infinity,
+            height: double.infinity,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  backgroundColor.withOpacity(0.7),
+                  backgroundColor.withOpacity(0.85),
+                ],
+              ),
+            ),
+            child: SingleChildScrollView(
             padding: ResponsiveHelper.responsivePadding(context),
             child: Center(
               child: ConstrainedBox(
@@ -192,6 +218,13 @@ class _LoginScreenState extends State<LoginScreen> {
                               fontSize: ResponsiveHelper.responsiveFontSize(context, mobile: 28, tablet: 32, desktop: 36),
                               letterSpacing: 1.2,
                               height: 1.2, // Prevent text clipping
+                              shadows: [
+                                Shadow(
+                                  color: Colors.black.withOpacity(0.3),
+                                  offset: const Offset(0, 2),
+                                  blurRadius: 8,
+                                ),
+                              ],
                             ),
                             overflow: TextOverflow.visible,
                             maxLines: 1,
@@ -207,6 +240,13 @@ class _LoginScreenState extends State<LoginScreen> {
                               fontSize: ResponsiveHelper.responsiveFontSize(context, mobile: 14, tablet: 16, desktop: 18),
                               fontWeight: FontWeight.w500,
                               height: 1.4, // Prevent text clipping
+                              shadows: [
+                                Shadow(
+                                  color: Colors.black.withOpacity(0.3),
+                                  offset: const Offset(0, 2),
+                                  blurRadius: 6,
+                                ),
+                              ],
                             ),
                             textAlign: TextAlign.center,
                             overflow: TextOverflow.visible,
@@ -227,14 +267,14 @@ class _LoginScreenState extends State<LoginScreen> {
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                             colors: [
-                              Colors.white,
-                              const Color(0xFFF5F5F5),
+                              Colors.white.withOpacity(0.95),
+                              const Color(0xFFF5F5F5).withOpacity(0.95),
                             ],
                           ),
                           borderRadius: BorderRadius.circular(20),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.1),
+                              color: Colors.black.withOpacity(0.2),
                               blurRadius: 20,
                               offset: const Offset(0, 6),
                               spreadRadius: 2,
@@ -258,7 +298,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       Container(
                         padding: ResponsiveHelper.responsivePadding(context),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: Colors.white.withOpacity(0.95),
                           borderRadius: BorderRadius.circular(isKid ? 24 : (isParent ? 20 : 16)),
                           border: isAdmin 
                               ? Border.all(color: const Color(0xFFE0E0E0), width: 1)
@@ -266,12 +306,12 @@ class _LoginScreenState extends State<LoginScreen> {
                           boxShadow: [
                             BoxShadow(
                               color: isAdmin
-                                  ? Colors.black.withOpacity(0.05)
+                                  ? Colors.black.withOpacity(0.15)
                                   : (isParent
-                                      ? Colors.black.withOpacity(0.08)
-                                      : primaryButtonColor.withOpacity(0.15)),
-                              blurRadius: isAdmin ? 15 : (isParent ? 20 : 25),
-                              offset: const Offset(0, 4),
+                                      ? Colors.black.withOpacity(0.18)
+                                      : primaryButtonColor.withOpacity(0.25)),
+                              blurRadius: isAdmin ? 20 : (isParent ? 25 : 30),
+                              offset: const Offset(0, 6),
                               spreadRadius: isKid ? 2 : 0,
                             ),
                           ],
@@ -376,21 +416,46 @@ class _LoginScreenState extends State<LoginScreen> {
                           .fadeIn(duration: 500.ms, delay: 500.ms)
                           .slideY(begin: 0.2, end: 0, delay: 500.ms),
                       const SizedBox(height: 24),
-                      // Show "Create Account" for all roles
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: <Widget>[
-                          Text(_role == 'child' ? 'New here?' : (_role == 'parent' ? 'No account?' : 'New admin?'), style: TextStyle(color: Colors.white)),
-                          TextButton(
-                            onPressed: () {
-                              // Pass the current role as an argument to the sign-up screen
-                              Navigator.pushNamed(context, SignUpScreen.routeName, arguments: _role);
-                            },
-                            style: TextButton.styleFrom(foregroundColor: Colors.white),
-                            child: Text(_role == 'child' ? 'Create an account' : 'Sign up', style: const TextStyle(fontWeight: FontWeight.bold)),
-                          ),
-                        ],
-                      )
+                      // Show "Create Account" for child and parent roles only (not admin)
+                      if (!isAdmin)
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: <Widget>[
+                            Text(
+                              _role == 'child' ? 'New here?' : 'No account?',
+                              style: TextStyle(
+                                color: Colors.white,
+                                shadows: [
+                                  Shadow(
+                                    color: Colors.black.withOpacity(0.3),
+                                    offset: const Offset(0, 1),
+                                    blurRadius: 4,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () {
+                                // Pass the current role as an argument to the sign-up screen
+                                Navigator.pushNamed(context, SignUpScreen.routeName, arguments: _role);
+                              },
+                              style: TextButton.styleFrom(foregroundColor: Colors.white),
+                              child: Text(
+                                _role == 'child' ? 'Create an account' : 'Sign up',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  shadows: [
+                                    Shadow(
+                                      color: Colors.black.withOpacity(0.3),
+                                      offset: const Offset(0, 1),
+                                      blurRadius: 4,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        )
                           .animate()
                           .fadeIn(duration: 500.ms, delay: 700.ms)
                           .slideY(begin: 0.2, end: 0, delay: 700.ms),
@@ -402,7 +467,8 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
         ),
-      );
+      ),
+    );
   }
 
   // UPDATED: Role button now takes a color, icon, and index for animation
@@ -413,7 +479,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ? const Color(0xFFFF6B6B) // Vibrant red for kids
         : roleValue == 'parent'
             ? const Color(0xFF42A5F5) // Blue for parents
-            : const Color(0xFFFFD700); // Gold for admin
+            : const Color(0xFF009688); // Teal for admin
     
     return Expanded(
       child: GestureDetector(

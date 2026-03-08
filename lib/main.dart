@@ -32,6 +32,9 @@ import 'package:mutemate/screens/avatar_gift_screen.dart';
 import 'package:mutemate/screens/avatar_gallery_screen.dart';
 import 'package:mutemate/screens/avatar_customizer_screen.dart';
 import 'package:mutemate/screens/my_customizations_screen.dart';
+import 'package:mutemate/screens/face_enrollment_screen.dart';
+import 'package:mutemate/screens/face_verification_screen.dart';
+import 'package:mutemate/screens/settings_screen.dart';
 import 'package:mutemate/screens/level_map_screen.dart';
 import 'package:mutemate/screens/sign_match_game_screen.dart';
 import 'package:mutemate/screens/stellar_map_screen.dart';
@@ -103,6 +106,9 @@ class MyApp extends StatelessWidget {
         AvatarGalleryScreen.routeName: (_) => const AvatarGalleryScreen(),
         AvatarCustomizerScreen.routeName: (_) => const AvatarCustomizerScreen(),
         MyCustomizationsScreen.routeName: (_) => const MyCustomizationsScreen(),
+        SettingsScreen.routeName: (_) => const SettingsScreen(),
+        FaceEnrollmentScreen.routeName: (_) => const FaceEnrollmentScreen(),
+        FaceVerificationScreen.routeName: (_) => const FaceVerificationScreen(),
         LevelMapScreen.routeName: (_) => const LevelMapScreen(),
         SignMatchGameScreen.routeName: (_) => const SignMatchGameScreen(),
         StellarMapScreen.routeName: (_) => const StellarMapScreen(),

@@ -31,6 +31,81 @@
 
   <title>mutemate</title>
   <link rel="manifest" href="manifest.json">
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       face-api.js v0.22.2 — UMD bundle (exposes window.faceapi global)
+       Models are loaded on-demand from jsDelivr CDN (~12 MB, once only).
+       ═══════════════════════════════════════════════════════════════ -->
+  <script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+
+  <script>
+    // ─── Face API Helpers ────────────────────────────────────────────────────
+    // Called from Dart (face_detection_web.dart) via dart:js.
+    // All async functions return Promises so Dart can .then() on them directly.
+
+    const _FACE_API_MODEL_URL =
+      'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@0.22.2/weights/';
+
+    let _faceApiModelsLoaded = false;
+
+    /**
+     * Loads SSD MobileNet v1, face landmark, and face recognition nets.
+     * Idempotent — safe to call repeatedly.
+     * Returns a Promise<true>.
+     */
+    window.loadFaceApiModels = function() {
+      if (_faceApiModelsLoaded) {
+        return Promise.resolve(true);
+      }
+      if (typeof faceapi === 'undefined') {
+        return Promise.reject(new Error(
+          'face-api.js library is not loaded. Check your network connection.'
+        ));
+      }
+      return Promise.all([
+        faceapi.nets.ssdMobilenetv1.loadFromUri(_FACE_API_MODEL_URL),
+        faceapi.nets.faceLandmark68Net.loadFromUri(_FACE_API_MODEL_URL),
+        faceapi.nets.faceRecognitionNet.loadFromUri(_FACE_API_MODEL_URL),
+      ]).then(function() {
+        _faceApiModelsLoaded = true;
+        console.log('[MuteMate] face-api.js models loaded OK');
+        return true;
+      });
+    };
+
+    /**
+     * Returns Promise<boolean> — true if a face is visible in window._mmFaceVideo.
+     */
+    window.isFacePresent = function() {
+      var video = window._mmFaceVideo;
+      if (!video || video.readyState < 2) return Promise.resolve(false);
+      return faceapi
+        .detectSingleFace(video, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 }))
+        .then(function(det) { return det !== undefined; })
+        .catch(function() { return false; });
+    };
+
+    /**
+     * Returns Promise<Array<number>|null> — 128-float descriptor or null.
+     */
+    window.getFaceDescriptor = function() {
+      var video = window._mmFaceVideo;
+      if (!video || video.readyState < 2) return Promise.resolve(null);
+      return faceapi
+        .detectSingleFace(video, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 }))
+        .withFaceLandmarks()
+        .withFaceDescriptor()
+        .then(function(det) {
+          if (!det) return null;
+          return Array.from(det.descriptor);   // plain JS Array of 128 numbers
+        })
+        .catch(function(e) {
+          console.error('[MuteMate] getFaceDescriptor error', e);
+          return null;
+        });
+    };
+    // ─── End Face API Helpers ────────────────────────────────────────────────
+  </script>
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>

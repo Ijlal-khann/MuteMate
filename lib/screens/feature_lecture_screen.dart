@@ -142,6 +142,7 @@ class FeatureLectureScreen extends StatelessWidget {
                   status: 'In Progress — 50% (Quiz-gated)',
                   progress: 0.5,
                   onTap: () async {
+                    // Quiz screen will handle face verification automatically
                     final bool? passed = await Navigator.pushNamed(
                       context,
                       '/quiz',

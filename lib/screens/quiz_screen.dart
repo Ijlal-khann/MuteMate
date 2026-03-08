@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:mutemate/screens/face_verification_screen.dart';
 import 'package:mutemate/services/reward_service.dart';
 import 'package:mutemate/services/supabase_service.dart';
 import 'package:mutemate/widgets/claim_celebration.dart';
@@ -35,10 +36,36 @@ class _QuizScreenState extends State<QuizScreen> {
   // --- Dummy Data ---
   final List<String> _questions = ['Hello', 'Water', 'Thank You', 'Family', 'Goodbye'];
 
+  bool _verificationPassed = false;
+
   @override
   void initState() {
     super.initState();
-    _startTimer();
+    // Run face verification after the first frame so Navigator is available
+    WidgetsBinding.instance.addPostFrameCallback((_) => _runFaceVerification());
+  }
+
+  Future<void> _runFaceVerification() async {
+    if (!mounted) return;
+    final result = await Navigator.pushNamed(
+      context,
+      FaceVerificationScreen.routeName,
+    ) as bool?;
+
+    if (!mounted) return;
+    if (result == true) {
+      setState(() => _verificationPassed = true);
+      _startTimer();
+    } else {
+      Navigator.of(context).pop();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Face verification required to start the quiz.'),
+          backgroundColor: Colors.red,
+          duration: Duration(seconds: 3),
+        ),
+      );
+    }
   }
 
   void _startTimer() {
@@ -239,6 +266,13 @@ class _QuizScreenState extends State<QuizScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_verificationPassed) {
+      return const Scaffold(
+        backgroundColor: Color(0xFFF0F4F8),
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFFF0F4F8),
       appBar: AppBar(
