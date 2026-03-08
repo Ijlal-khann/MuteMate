@@ -42,6 +42,12 @@ dependencies:
   fluttermoji: ^1.0.2  # Professional emoji avatar system
   flip_card: ^0.6.0  # For flashcard flip animations
   animated_text_kit: ^4.2.2  # For animated text effects
+  lucide_icons: ^0.257.0  # Professional consistent icon system
+  path_provider: ^2.1.1  # For file storage
+  share_plus: ^7.2.1  # For sharing certificates
+  intl: ^0.18.1  # For date formatting
+  camera: ^0.10.5  # Camera access for face enrollment/verification (mobile + web)
+  google_mlkit_face_detection: ^0.13.1  # On-device face detection for Android/iOS
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
@@ -76,6 +82,11 @@ flutter:
     - assets/characters/points/
     - assets/characters/gems/
     - assets/logo.png
+    - assets/app_dashboard_child.png
+    - assets/admin_login.png
+    - assets/child_login.png
+    - assets/parent_login.png
+    - assets/certificate_template.png
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

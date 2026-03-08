@@ -122,3 +122,8 @@ JOIN users u ON u.id = ub.user_id
 LEFT JOIN badges b ON b.id = ub.badge_id
 ORDER BY u.email, ub.earned_at DESC;
 
+
+
+
+
+

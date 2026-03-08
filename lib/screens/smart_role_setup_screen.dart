@@ -39,18 +39,6 @@ class _SmartRoleSetupScreenState extends State<SmartRoleSetupScreen> {
         'AI Assistant Support',
       ],
     ),
-    'admin': RoleInfo(
-      title: 'I\'m an Administrator',
-      subtitle: 'Manage content, users, and system settings',
-      icon: Icons.admin_panel_settings_rounded,
-      color: Colors.grey.shade700,
-      features: [
-        'User Management',
-        'Content Management',
-        'System Settings',
-        'Analytics & Reports',
-      ],
-    ),
   };
 
   void _selectRole(String role) {
@@ -177,7 +165,7 @@ class _SmartRoleSetupScreenState extends State<SmartRoleSetupScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 60), // Increased padding to avoid navigation bar
               ],
             ),
           ),
