@@ -10,4 +10,10 @@ class AppConfig {
   // Function Settings
   static const bool useLocalFunctions = true;
   static const String activeUrl = supabaseUrl;
+
+  // Sign Language Translator Backend (FastAPI running locally on port 8008)
+  // Windows desktop / Web  → http://localhost:8008
+  // Android emulator       → http://10.0.2.2:8008
+  // Android real device    → http://<your-LAN-IP>:8008
+  static const String translatorBaseUrl = "http://localhost:8008";
 }

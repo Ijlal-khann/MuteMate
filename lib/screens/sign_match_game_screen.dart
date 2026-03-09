@@ -73,6 +73,10 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen>
         },
         onConflict: 'user_id,level_id',
       );
+
+      // Check for newly unlocked badges/milestones after earning gems
+      await RewardService.checkBadgeEligibilityAndCreatePending(userId);
+      await RewardService.checkMilestonesAndCreatePending(userId);
     } catch (e) {
       debugPrint('Sync error: $e');
     }

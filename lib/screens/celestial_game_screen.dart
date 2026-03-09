@@ -205,6 +205,10 @@ class _CelestialGameScreenState extends State<CelestialGameScreen> {
         'gems_earned': gemsToAward,
         'updated_at': DateTime.now().toIso8601String(),
       }, onConflict: 'user_id,level_id');
+
+      // Check for newly unlocked badges/milestones after earning gems
+      await RewardService.checkBadgeEligibilityAndCreatePending(userId);
+      await RewardService.checkMilestonesAndCreatePending(userId);
     } catch (e) {
       debugPrint('Sync Error: $e');
     }

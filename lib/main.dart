@@ -39,6 +39,7 @@ import 'package:mutemate/screens/level_map_screen.dart';
 import 'package:mutemate/screens/sign_match_game_screen.dart';
 import 'package:mutemate/screens/stellar_map_screen.dart';
 import 'package:mutemate/screens/celestial_game_screen.dart';
+import 'package:mutemate/screens/lecture_video_screen.dart';
 import 'package:mutemate/services/app_preferences.dart';
 import 'package:mutemate/services/supabase_service.dart';
 import 'package:mutemate/config/supabase_config.dart';
@@ -125,6 +126,28 @@ class MyApp extends StatelessWidget {
         final routeName = settings.name;
         
         // Check if route exists in routes map
+        // Handle LectureVideoScreen with arguments (before routes map check)
+        if (routeName == LectureVideoScreen.routeName) {
+          final rawArgs = settings.arguments;
+          String path = '';
+          String title = 'Lecture';
+          String subtitle = '';
+          if (rawArgs is Map) {
+            path = rawArgs['path']?.toString() ?? '';
+            title = rawArgs['title']?.toString() ?? 'Lecture';
+            subtitle = rawArgs['subtitle']?.toString() ?? '';
+          }
+          final page = LectureVideoScreen(
+            assetPath: path,
+            title: title,
+            subtitle: subtitle,
+          );
+          return createRoute(
+            page,
+            transitionType: RouteTransitionType.slideFade,
+          );
+        }
+
         if (routes.containsKey(routeName)) {
           final builder = routes[routeName]!;
           
