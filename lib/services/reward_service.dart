@@ -358,8 +358,14 @@ class RewardService {
             eligible = (perfectData as List).isNotEmpty;
             break;
           case 'complete_lessons':
-            // TODO: Check lesson completion count when lessons are implemented
-            eligible = false;
+            if (badge.conditionValue != null) {
+              final lessonData = await SupabaseService.client
+                  .from('reward_transactions')
+                  .select('id')
+                  .eq('user_id', userId)
+                  .eq('source', 'lecture');
+              eligible = (lessonData as List).length >= badge.conditionValue!;
+            }
             break;
           case 'earn_points':
           case 'total_points':
@@ -451,13 +457,16 @@ class RewardService {
             currentProgress = rewards.totalGems;
             break;
           case 'lessons_completed':
-            // TODO: Get lesson completion count when lessons are implemented
-            currentProgress = 0;
+            final lessonTxns = await SupabaseService.client
+                .from('reward_transactions')
+                .select('id')
+                .eq('user_id', userId)
+                .eq('source', 'lecture');
+            currentProgress = (lessonTxns as List).length;
             break;
           case 'quizzes_passed':
           case 'quiz_count':
           case 'complete_quizzes':
-            // Get quiz completion count from transactions
             final quizData = await SupabaseService.client
                 .from('reward_transactions')
                 .select('id')

@@ -84,13 +84,14 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingObserver {
-  // A GlobalKey is needed to control the Drawer from the AppBar
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   String? _userName;
   int _pendingRewardsCount = 0;
+  int _totalGems = 0;
+  int _totalPoints = 0;
   UserAvatarModel? _userAvatar;
   List<EquippedItemModel> _equippedItems = [];
-  UserCharacterModel? _selectedCharacter; // Selected character avatar
+  UserCharacterModel? _selectedCharacter;
 
   @override
   void initState() {
@@ -99,6 +100,23 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
     _loadUserName();
     _loadPendingRewardsCount();
     _loadAvatar();
+    _loadRewardTotals();
+  }
+
+  Future<void> _loadRewardTotals() async {
+    try {
+      final user = SupabaseService.currentUser;
+      if (user == null) return;
+      final rewards = await RewardService.getUserRewards(user.id);
+      if (mounted && rewards != null) {
+        setState(() {
+          _totalGems = rewards.totalGems;
+          _totalPoints = rewards.totalPoints;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading reward totals: $e');
+    }
   }
 
 
@@ -167,9 +185,9 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      // Reload pending rewards count when app resumes
       _loadPendingRewardsCount();
       _loadAvatar();
+      _loadRewardTotals();
     }
   }
 
@@ -470,6 +488,46 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
           },
         ),
         actions: [
+          // Gems & Points HUD (child only)
+          if (widget.role == 'child')
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Container(
+                margin: const EdgeInsets.only(right: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.diamond_rounded, color: Colors.cyanAccent, size: 16),
+                    const SizedBox(width: 3),
+                    Text(
+                      '$_totalGems',
+                      style: GoogleFonts.nunito(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const Icon(Icons.star_rounded, color: Colors.amber, size: 16),
+                    const SizedBox(width: 3),
+                    Text(
+                      '$_totalPoints',
+                      style: GoogleFonts.nunito(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           // Notification Bell Icon
           Padding(
             padding: const EdgeInsets.only(right: 16),
