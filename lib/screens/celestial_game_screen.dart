@@ -7,6 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:mutemate/widgets/confetti_widget.dart';
 import '../services/game_logic_service.dart';
 import '../services/reward_service.dart';
+import 'package:mutemate/services/foxie_feedback_service.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class CelestialGameScreen extends StatefulWidget {
   static const String routeName = '/celestial-game';
@@ -166,9 +168,22 @@ class _CelestialGameScreenState extends State<CelestialGameScreen> {
       _syncProgress();
       // Small delay to ensure confetti renders before dialog
       Future.delayed(const Duration(milliseconds: 400), () {
-        if (mounted) _showWinDialog();
+        if (mounted) handleResult(3); // Celestial always counts as 3 stars
       });
     }
+  }
+
+  void handleResult(int stars) {
+    // Trigger Global Foxie Reaction
+    if (stars == 3) {
+      FoxieFeedbackService().game3Stars();
+    } else if (stars == 2) {
+      FoxieFeedbackService().game2Stars();
+    } else {
+      FoxieFeedbackService().game1Star();
+    }
+
+    _showWinDialog();
   }
 
   Future<void> _syncProgress() async {
@@ -228,20 +243,12 @@ class _CelestialGameScreenState extends State<CelestialGameScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            const SizedBox(height: 140), // Space for Foxie Overlay
             Text(
               widget.levelId == 10 ? "🏆 MARATHON COMPLETE!" : "⭐ LEVEL ${widget.levelId} COMPLETE!",
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFFB71C1C)),
+              style: GoogleFonts.fredoka(fontSize: 20, fontWeight: FontWeight.w900, color: const Color(0xFFB71C1C)),
             ),
-            const SizedBox(height: 16),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: Image.asset('assets/images/me.jpg', width: 90, height: 90, fit: BoxFit.cover,
-                errorBuilder: (c, _, __) => const Icon(Icons.person, size: 50, color: Colors.blue)),
-            ).animate(onPlay: (c) => c.repeat())
-              .scale(begin: const Offset(1, 1), end: const Offset(1.1, 1.1), duration: 600.ms, curve: Curves.easeInOut)
-              .then()
-              .scale(begin: const Offset(1.1, 1.1), end: const Offset(1, 1), duration: 600.ms),
             const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,

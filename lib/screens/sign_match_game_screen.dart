@@ -9,6 +9,8 @@ import 'package:mutemate/services/reward_service.dart';
 import 'package:mutemate/services/sound_service.dart';
 import 'package:mutemate/widgets/confetti_widget.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:mutemate/services/foxie_feedback_service.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class SignMatchGameScreen extends StatefulWidget {
   static const String routeName = '/sign-match-game';
@@ -167,7 +169,7 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen>
         }
 
         await Future<void>.delayed(const Duration(milliseconds: 600));
-        if (mounted) _showWinDialog(gems, seconds);
+        if (mounted) handleResult(gems, seconds);
       }
     } else {
       _lastWasMatch = false;
@@ -184,6 +186,19 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen>
     }
 
     _isCheckingMatch = false;
+  }
+
+  void handleResult(int stars, int seconds) {
+    // Trigger Global Foxie Reaction
+    if (stars == 3) {
+      FoxieFeedbackService().game3Stars();
+    } else if (stars == 2) {
+      FoxieFeedbackService().game2Stars();
+    } else {
+      FoxieFeedbackService().game1Star();
+    }
+
+    _showWinDialog(stars, seconds);
   }
 
   void _showWinDialog(int gems, int seconds) {
@@ -210,14 +225,16 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen>
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text("🏆", style: TextStyle(fontSize: 48))
-                    .animate(onPlay: (c) => c.repeat())
-                    .scale(begin: const Offset(1, 1), end: const Offset(1.2, 1.2), duration: 800.ms)
-                    .then()
-                    .scale(begin: const Offset(1.2, 1.2), end: const Offset(1, 1), duration: 800.ms),
-                const SizedBox(height: 12),
-                const Text("AMAZING!", style: TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Colors.amber, letterSpacing: 3))
-                    .animate().fadeIn(duration: 600.ms).slideY(begin: -0.3),
+                const SizedBox(height: 140), // Space for Foxie Overlay if needed
+                Text(
+                  gems == 3 ? "LEGENDARY!" : (gems == 2 ? "GOOD JOB!" : "TRY AGAIN!"),
+                  style: GoogleFonts.fredoka(
+                    fontSize: 28, 
+                    fontWeight: FontWeight.w900, 
+                    color: Colors.amber, 
+                    letterSpacing: 3
+                  )
+                ).animate().fadeIn(duration: 600.ms).slideY(begin: -0.3),
                 const SizedBox(height: 8),
                 Text("Completed in ${seconds}s", style: TextStyle(fontSize: 16, color: Colors.white.withOpacity(0.7), fontWeight: FontWeight.w500))
                     .animate().fadeIn(delay: 300.ms),

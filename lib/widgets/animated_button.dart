@@ -103,6 +103,7 @@ class _AnimatedButtonState extends State<AnimatedButton>
                     ),
                   ],
           ),
+          alignment: Alignment.center,
           child: DefaultTextStyle(
             style: TextStyle(
               color: widget.foregroundColor ?? Colors.white,
