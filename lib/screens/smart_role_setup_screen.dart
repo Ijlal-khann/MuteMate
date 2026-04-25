@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mutemate/screens/login_screen.dart';
 import 'package:mutemate/screens/sign_up_screen.dart';
-import 'package:mutemate/utils/responsive_helper.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 
 class SmartRoleSetupScreen extends StatefulWidget {
   static const String routeName = '/smart-role-setup';
@@ -13,39 +13,27 @@ class SmartRoleSetupScreen extends StatefulWidget {
 }
 
 class _SmartRoleSetupScreenState extends State<SmartRoleSetupScreen> {
+  static const Color _navy = Color(0xFF1E3A8A);
+  static const Color _navyLight = Color(0xFFEFF6FF);
+
   String? _selectedRole;
+
   final Map<String, RoleInfo> _roles = {
     'child': RoleInfo(
       title: 'I\'m a Learner',
       subtitle: 'Learn sign language through interactive lessons and games',
       icon: Icons.child_care_rounded,
-      color: const Color(0xFF64B5F6),
-      features: [
-        '3D Animated Lessons',
-        'Interactive Games',
-        'Progress Tracking',
-        'Rewards & Badges',
-      ],
+      features: ['3D Animated Lessons', 'Interactive Games', 'Progress Tracking', 'Rewards & Badges'],
     ),
     'parent': RoleInfo(
       title: 'I\'m a Parent',
       subtitle: 'Monitor your child\'s progress and learn together',
       icon: Icons.family_restroom_rounded,
-      color: Colors.indigo.shade400,
-      features: [
-        'Track Child Progress',
-        'View Detailed Reports',
-        'Learn Sign Language',
-        'AI Assistant Support',
-      ],
+      features: ['Track Child Progress', 'View Detailed Reports', 'Learn Sign Language', 'AI Assistant Support'],
     ),
   };
 
-  void _selectRole(String role) {
-    setState(() {
-      _selectedRole = role;
-    });
-  }
+  void _selectRole(String role) => setState(() => _selectedRole = role);
 
   void _continue() {
     if (_selectedRole == null) {
@@ -57,118 +45,153 @@ class _SmartRoleSetupScreenState extends State<SmartRoleSetupScreen> {
       );
       return;
     }
-
-    // Navigate to sign up with the selected role (allow back navigation)
-    Navigator.pushNamed(
-      context,
-      SignUpScreen.routeName,
-      arguments: _selectedRole,
-    );
+    Navigator.pushNamed(context, SignUpScreen.routeName, arguments: _selectedRole);
   }
 
-  void _goToLogin() {
-    Navigator.pushReplacementNamed(context, LoginScreen.routeName);
-  }
+  void _goToLogin() => Navigator.pushReplacementNamed(context, LoginScreen.routeName);
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Color(0xFF424242)),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-      ),
+      backgroundColor: Colors.white,
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: Padding(
-            padding: ResponsiveHelper.responsivePadding(context),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 20),
-                // Header
-                Text(
-                  'Who are you?',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.nunito(
-                    fontSize: 36,
-                    fontWeight: FontWeight.bold,
-                    color: const Color(0xFF424242),
-                  ),
+        child: Column(
+          children: [
+            // Navy header strip
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(8, 8, 24, 20),
+              decoration: const BoxDecoration(
+                color: _navy,
+                borderRadius: BorderRadius.only(
+                  bottomLeft: Radius.circular(28),
+                  bottomRight: Radius.circular(28),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  'Select your role to get started',
-                  textAlign: TextAlign.center,
-                  style: GoogleFonts.nunito(
-                    fontSize: 16,
-                    color: Colors.grey[700],
+              ),
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.arrow_back, color: Colors.white),
+                    onPressed: () => Navigator.of(context).pop(),
                   ),
-                ),
-                const SizedBox(height: 40),
-                // Role cards
-                ..._roles.entries.map((entry) {
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 16.0),
-                    child: _buildRoleCard(entry.key, entry.value),
-                  );
-                }),
-                const SizedBox(height: 32),
-                // Continue button
-                SizedBox(
-                  height: 56,
-                  child: ElevatedButton(
-                    onPressed: _continue,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: _selectedRole != null
-                          ? _roles[_selectedRole!]!.color
-                          : Colors.grey[400],
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      elevation: 4,
-                    ),
-                    child: Text(
-                      'Continue',
-                      style: GoogleFonts.nunito(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                // Login link
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'Already have an account? ',
-                      style: GoogleFonts.nunito(
-                        color: Colors.grey[700],
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: _goToLogin,
-                      child: Text(
-                        'Sign In',
+                  const SizedBox(width: 4),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Create Account',
                         style: GoogleFonts.nunito(
-                          color: _roles['child']!.color,
+                          color: Colors.white,
                           fontWeight: FontWeight.bold,
+                          fontSize: 20,
                         ),
                       ),
-                    ),
+                      Text(
+                        'Choose your role to get started',
+                        style: GoogleFonts.nunito(
+                          color: Colors.white.withValues(alpha: 0.8),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ).animate().fadeIn(duration: 400.ms).slideY(begin: -0.1, end: 0),
+
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 8),
+                    Text(
+                      'Who are you?',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.nunito(
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF1E293B),
+                      ),
+                    ).animate().fadeIn(duration: 400.ms, delay: 100.ms).slideY(begin: 0.1, end: 0),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Select your role to continue',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.nunito(
+                        fontSize: 15,
+                        color: const Color(0xFF64748B),
+                      ),
+                    ).animate().fadeIn(duration: 400.ms, delay: 150.ms),
+                    const SizedBox(height: 32),
+                    ..._roles.entries.toList().asMap().entries.map((entry) {
+                      final idx = entry.key;
+                      final roleKey = entry.value.key;
+                      final roleInfo = entry.value.value;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: _buildRoleCard(roleKey, roleInfo)
+                            .animate()
+                            .fadeIn(duration: 400.ms, delay: (200 + idx * 100).ms)
+                            .slideY(begin: 0.1, end: 0, delay: (200 + idx * 100).ms),
+                      );
+                    }),
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      height: 52,
+                      child: ElevatedButton(
+                        onPressed: _continue,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor:
+                              _selectedRole != null ? _navy : const Color(0xFFCBD5E1),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          elevation: _selectedRole != null ? 2 : 0,
+                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                        ),
+                        child: Text(
+                          'Continue',
+                          style: GoogleFonts.nunito(fontSize: 16, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ).animate().fadeIn(duration: 400.ms, delay: 400.ms),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          'Already have an account? ',
+                          style: GoogleFonts.nunito(
+                            color: const Color(0xFF64748B),
+                            fontSize: 14,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: _goToLogin,
+                          style: TextButton.styleFrom(
+                            foregroundColor: _navy,
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          ),
+                          child: Text(
+                            'Sign In',
+                            style: GoogleFonts.nunito(
+                              color: _navy,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ).animate().fadeIn(duration: 400.ms, delay: 500.ms),
+                    const SizedBox(height: 32),
                   ],
                 ),
-                const SizedBox(height: 60), // Increased padding to avoid navigation bar
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -176,126 +199,101 @@ class _SmartRoleSetupScreenState extends State<SmartRoleSetupScreen> {
 
   Widget _buildRoleCard(String roleKey, RoleInfo roleInfo) {
     final bool isSelected = _selectedRole == roleKey;
-
-    return InkWell(
+    return GestureDetector(
       onTap: () => _selectRole(roleKey),
-      borderRadius: BorderRadius.circular(20),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: ResponsiveHelper.responsivePadding(context),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected ? roleInfo.color : Colors.grey[300]!,
-            width: isSelected ? 3 : 1,
+      child: Stack(
+        children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
+            decoration: BoxDecoration(
+              color: isSelected ? _navyLight : Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: isSelected ? const Color(0xFFBFDBFE) : const Color(0xFFE2E8F0),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isSelected ? 0.08 : 0.04),
+                  blurRadius: isSelected ? 16 : 8,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: isSelected ? const Color(0xFFDBEAFE) : _navyLight,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(roleInfo.icon, size: 28, color: _navy),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        roleInfo.title,
+                        style: GoogleFonts.nunito(
+                          fontSize: 17,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF1E293B),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        roleInfo.subtitle,
+                        style: GoogleFonts.nunito(
+                          fontSize: 13,
+                          color: const Color(0xFF64748B),
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isSelected ? _navy : Colors.transparent,
+                    border: Border.all(
+                      color: isSelected ? _navy : const Color(0xFFCBD5E1),
+                      width: 2,
+                    ),
+                  ),
+                  child: isSelected
+                      ? const Icon(Icons.check, color: Colors.white, size: 14)
+                      : null,
+                ),
+              ],
+            ),
           ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: roleInfo.color.withOpacity(0.3),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ]
-              : [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-        ),
-        child: Row(
-          children: [
-            // Icon
-            Container(
-              width: 70,
-              height: 70,
-              decoration: BoxDecoration(
-                color: roleInfo.color.withOpacity(0.15),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                roleInfo.icon,
-                size: 36,
-                color: roleInfo.color,
-              ),
-            ),
-            const SizedBox(width: 20),
-            // Content
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    roleInfo.title,
-                    style: GoogleFonts.nunito(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: const Color(0xFF424242),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    roleInfo.subtitle,
-                    style: GoogleFonts.nunito(
-                      fontSize: 14,
-                      color: Colors.grey[600],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  // Features
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: roleInfo.features.take(2).map((feature) {
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: roleInfo.color.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          feature,
-                          style: GoogleFonts.nunito(
-                            fontSize: 11,
-                            color: roleInfo.color,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-                ],
-              ),
-            ),
-            // Selection indicator
-            AnimatedContainer(
+          // Left accent strip using Positioned — avoids non-uniform border issue
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
-              width: 24,
-              height: 24,
+              width: 4,
               decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isSelected ? roleInfo.color : Colors.transparent,
-                border: Border.all(
-                  color: isSelected ? roleInfo.color : Colors.grey[400]!,
-                  width: 2,
+                color: isSelected ? _navy : Colors.transparent,
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(20),
+                  bottomLeft: Radius.circular(20),
                 ),
               ),
-              child: isSelected
-                  ? const Icon(
-                      Icons.check,
-                      color: Colors.white,
-                      size: 16,
-                    )
-                  : null,
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -305,15 +303,12 @@ class RoleInfo {
   final String title;
   final String subtitle;
   final IconData icon;
-  final Color color;
   final List<String> features;
 
   RoleInfo({
     required this.title,
     required this.subtitle,
     required this.icon,
-    required this.color,
     required this.features,
   });
 }
-

@@ -1,48 +1,196 @@
 import 'dart:async';
-import 'dart:math';
+import 'dart:convert';
+import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:mutemate/config/quiz_api_config.dart';
 import 'package:mutemate/screens/face_verification_screen.dart';
 import 'package:mutemate/services/reward_service.dart';
 import 'package:mutemate/services/supabase_service.dart';
+import 'package:mutemate/services/web_camera_stub.dart'
+    if (dart.library.html) 'package:mutemate/services/web_camera.dart';
 import 'package:mutemate/widgets/claim_celebration.dart';
 import 'package:mutemate/utils/responsive_helper.dart';
 
 // To manage the different stages of the quiz interaction
 enum QuizState { instructing, evaluating, feedback }
 
+/// Which family of static signs the quiz is drawing questions from.
+enum QuizMode { letters, digits }
+
+/// Arguments passed to [QuizScreen] via `Navigator.pushNamed`.
+class QuizArgs {
+  final QuizMode mode;
+  const QuizArgs({required this.mode});
+}
+
 class QuizScreen extends StatefulWidget {
   static const String routeName = '/quiz';
-  const QuizScreen({super.key});
+  final QuizMode mode;
+  const QuizScreen({super.key, this.mode = QuizMode.letters});
 
   @override
   State<QuizScreen> createState() => _QuizScreenState();
 }
 
 class _QuizScreenState extends State<QuizScreen> {
+  // Static letter pool. J and Z live in the dynamic model and are excluded.
+  // G, O and T are also excluded because the current static model is
+  // unreliable on those signs and we don't want quiz-takers tripping on
+  // model errors that aren't their fault.
+  static const List<String> _letterPool = [
+    'A', 'B', 'C', 'D', 'E', 'F', 'H', 'I',
+    'K', 'L', 'M', 'N', 'P', 'Q', 'R', 'S',
+    'U', 'V', 'W', 'X', 'Y',
+  ];
+
+  // Digits 0-10 match DIGIT_CLASSES in Sign_to_speech/config.py
+  static const List<String> _digitPool = [
+    '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10',
+  ];
+
   // --- Quiz State ---
   QuizState _quizState = QuizState.instructing;
   int _currentQuestionIndex = 1;
   final int _totalQuestions = 5;
-  int _accuracy = 0;
-  String _feedbackMessage = '';
-  String _feedbackTip = '';
+  int _correctCount = 0;
+
+  // The camera box gets a green/red border flash for ~1.2s after each
+  // verdict; it is the ONLY per-question feedback the user sees. No
+  // textual prediction or confidence is rendered on the quiz screen.
+  Color? _flashBorderColor;
+  static const Duration _flashDuration = Duration(milliseconds: 1200);
+
+  // Per-question history captured at evaluation time. Drives the final
+  // results dialog (which targets were right / wrong). Errors that DO
+  // NOT consume a question (no-hand, server unreachable) never append
+  // here.
+  final List<_QuizResultEntry> _history = [];
 
   // --- Timer State ---
   Timer? _timer;
   int _remainingSeconds = 30;
   final int _timePerQuestion = 30;
 
-  // --- Dummy Data ---
-  final List<String> _questions = ['Hello', 'Water', 'Thank You', 'Family', 'Goodbye'];
+  // --- Questions (populated in initState based on mode) ---
+  late final List<String> _questions;
+
+  // --- Camera State ---
+  // On mobile we use the `camera` plugin; on web we use a raw dart:html
+  // VideoElement (see services/web_camera.dart) because `camera_web`
+  // conflicts with the face-verification HtmlElementView that just ran.
+  CameraController? _cameraController;
+  WebCamera? _webCamera;
+  bool _cameraReady = false;
+  String? _cameraError;
 
   bool _verificationPassed = false;
 
   @override
   void initState() {
     super.initState();
+    _questions = _pickQuestions(widget.mode);
     // Run face verification after the first frame so Navigator is available
     WidgetsBinding.instance.addPostFrameCallback((_) => _runFaceVerification());
+  }
+
+  /// Shuffle the pool for the chosen mode and take 5 unique questions.
+  List<String> _pickQuestions(QuizMode mode) {
+    final pool = List<String>.from(
+      mode == QuizMode.digits ? _digitPool : _letterPool,
+    );
+    pool.shuffle();
+    return pool.take(_totalQuestions).toList();
+  }
+
+  Future<void> _initCamera() async {
+    // Give the previous screen's camera stream (face verification) a moment
+    // to fully release the webcam - especially on web/Chrome where the
+    // hardware lock is not released synchronously.
+    await Future.delayed(const Duration(milliseconds: 800));
+
+    if (kIsWeb) {
+      await _initWebCamera();
+    } else {
+      await _initMobileCamera();
+    }
+  }
+
+  Future<void> _initWebCamera() async {
+    const int maxAttempts = 4;
+    Object? lastError;
+    for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (!mounted) return;
+      try {
+        final cam = WebCamera();
+        // buildPreview() registers the platform view - must run before start()
+        cam.buildPreview();
+        await cam.start();
+        if (!mounted) {
+          cam.dispose();
+          return;
+        }
+        setState(() {
+          _webCamera = cam;
+          _cameraReady = true;
+          _cameraError = null;
+        });
+        return;
+      } catch (e) {
+        lastError = e;
+        await Future.delayed(Duration(milliseconds: 600 * attempt));
+      }
+    }
+    if (mounted) {
+      setState(() => _cameraError =
+          'Camera could not be opened after $maxAttempts attempts.\n$lastError');
+    }
+  }
+
+  Future<void> _initMobileCamera() async {
+    const int maxAttempts = 4;
+    Object? lastError;
+
+    for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (!mounted) return;
+      try {
+        final cameras = await availableCameras();
+        if (cameras.isEmpty) {
+          setState(() => _cameraError = 'No cameras available on this device');
+          return;
+        }
+        final front = cameras.firstWhere(
+          (c) => c.lensDirection == CameraLensDirection.front,
+          orElse: () => cameras.first,
+        );
+        final controller = CameraController(
+          front,
+          ResolutionPreset.medium,
+          enableAudio: false,
+        );
+        await controller.initialize();
+        if (!mounted) {
+          await controller.dispose();
+          return;
+        }
+        setState(() {
+          _cameraController = controller;
+          _cameraReady = true;
+          _cameraError = null;
+        });
+        return;
+      } catch (e) {
+        lastError = e;
+        await Future.delayed(Duration(milliseconds: 600 * attempt));
+      }
+    }
+
+    if (mounted) {
+      setState(() => _cameraError =
+          'Camera could not be opened after $maxAttempts attempts.\n$lastError');
+    }
   }
 
   Future<void> _runFaceVerification() async {
@@ -55,6 +203,8 @@ class _QuizScreenState extends State<QuizScreen> {
     if (!mounted) return;
     if (result == true) {
       setState(() => _verificationPassed = true);
+      await _initCamera();
+      if (!mounted) return;
       _startTimer();
     } else {
       Navigator.of(context).pop();
@@ -83,33 +233,166 @@ class _QuizScreenState extends State<QuizScreen> {
     });
   }
 
-  // Simulates the AI model evaluating the user's sign
-  void _simulateEvaluation() async {
-    setState(() => _quizState = QuizState.evaluating);
-
-    // Wait for 2 seconds to simulate processing
-    await Future.delayed(const Duration(seconds: 2));
-
-    // Generate a random accuracy score
-    _accuracy = Random().nextInt(41) + 60; // Random score between 60 and 100
-
-    if (_accuracy >= 90) {
-      _feedbackMessage = 'Perfect!';
-      _feedbackTip = 'You nailed it. Great job!';
-    } else if (_accuracy >= 75) {
-      _feedbackMessage = 'Great Job!';
-      _feedbackTip = 'Just a little more practice and it will be perfect.';
-    } else {
-      _feedbackMessage = 'Almost there!';
-      _feedbackTip = 'Try adjusting your hand position slightly.';
+  /// Capture a short burst of frames (over ~1 second) and ask the Flask
+  /// API whether the user signed the current target correctly. The burst
+  /// mimics the 1.5s "hold" that the desktop detector uses: complex
+  /// letters like M / N / S / T flicker a lot on a single frame, so we
+  /// let the server majority-vote across the burst.
+  Future<void> _evaluateSign() async {
+    if (!_cameraReady) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Camera not ready yet, please wait.')),
+      );
+      return;
     }
 
-    if (mounted) {
-      setState(() => _quizState = QuizState.feedback);
+    // Stop the countdown while we evaluate so it doesn't tick past 0
+    // and auto-advance under our feet.
+    _timer?.cancel();
+    setState(() => _quizState = QuizState.evaluating);
+
+    final target = _questions[_currentQuestionIndex - 1];
+
+    // Burst: 10 samples at 200ms apart => ~2s capture window. A longer
+    // window gives the majority-vote more data to work with and matches
+    // the user-perceived "2 second" evaluation time.
+    const int burstFrames = 10;
+    const Duration interFrameDelay = Duration(milliseconds: 200);
+
+    try {
+      final http.Response response;
+
+      if (kIsWeb) {
+        // ---- Landmark path (web) ----
+        // We grab the 21x3 landmarks that the in-browser MediaPipe
+        // skeleton overlay is already drawing on top of the webcam. That
+        // means whatever the user literally sees on screen is EXACTLY
+        // what the classifier judges - no image encoding, no second
+        // MediaPipe run on the server, no orientation/version drift.
+        final List<List<List<double>>> frames = <List<List<double>>>[];
+        for (int i = 0; i < burstFrames; i++) {
+          final lm = _webCamera!.getLandmarks();
+          if (lm != null) frames.add(lm);
+          if (i < burstFrames - 1) {
+            await Future<void>.delayed(interFrameDelay);
+          }
+        }
+
+        if (frames.isEmpty) {
+          // Web-only fast path: the in-browser MediaPipe never produced
+          // any landmarks during the burst, so the user's hand wasn't
+          // visible. Don't even hit the server - just bounce back with
+          // a snackbar and let them retry the same question.
+          _showRecoverableError(
+            'No hand detected. Make sure your hand is visible and try again.',
+            background: Colors.orange.shade700,
+          );
+          return;
+        }
+
+        response = await http
+            .post(
+              QuizApiConfig.predict(),
+              headers: const {'Content-Type': 'application/json'},
+              body: jsonEncode({'target': target, 'frames': frames}),
+            )
+            .timeout(QuizApiConfig.requestTimeout);
+      } else {
+        // ---- Image path (mobile) ----
+        // Mobile builds don't have the JS MediaPipe overlay yet, so we
+        // still send JPEGs and let the server run MediaPipe on them.
+        final request = http.MultipartRequest('POST', QuizApiConfig.predict())
+          ..fields['target'] = target;
+
+        for (int i = 0; i < burstFrames; i++) {
+          final picture = await _cameraController!.takePicture();
+          final bytes = await picture.readAsBytes();
+          request.files.add(http.MultipartFile.fromBytes(
+            'image',
+            bytes,
+            filename: 'capture_$i.jpg',
+          ));
+          if (i < burstFrames - 1) {
+            await Future<void>.delayed(interFrameDelay);
+          }
+        }
+
+        final streamed =
+            await request.send().timeout(QuizApiConfig.requestTimeout);
+        response = await http.Response.fromStream(streamed);
+      }
+
+      if (response.statusCode != 200) {
+        _showRecoverableError(
+          'Quiz server error (${response.statusCode}). Please try again.',
+          background: Colors.red.shade700,
+        );
+        return;
+      }
+
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      final isCorrect = data['is_correct'] == true;
+      final handDetected = data['hand_detected'] == true;
+
+      // ---- Branch 2: hand not detected ----
+      if (!handDetected) {
+        _showRecoverableError(
+          'No hand detected. Make sure your hand is visible and try again.',
+          background: Colors.orange.shade700,
+        );
+        return;
+      }
+
+      // ---- Branch 3: real verdict, this consumes the question ----
+      _history.add(_QuizResultEntry(target: target, correct: isCorrect));
+      if (isCorrect) _correctCount++;
+
+      if (!mounted) return;
+      setState(() {
+        _flashBorderColor = isCorrect ? Colors.green : Colors.red;
+        _quizState = QuizState.feedback;
+      });
+
+      await Future<void>.delayed(_flashDuration);
+      if (!mounted) return;
+      setState(() => _flashBorderColor = null);
+      await _nextQuestion();
+    } on TimeoutException {
+      // ---- Branch 1: connection failure ----
+      _showRecoverableError(
+        'Quiz server connection lost. Please try again.',
+        background: Colors.red.shade700,
+      );
+    } catch (_) {
+      _showRecoverableError(
+        'Quiz server connection lost. Please try again.',
+        background: Colors.red.shade700,
+      );
     }
   }
 
-  void _nextQuestion() async {
+  /// Show a recoverable error as a transient snackbar and put the user
+  /// back on the same question. Used for "no hand detected" and
+  /// "server unreachable". Neither path consumes the question and
+  /// neither appends to `_history`.
+  void _showRecoverableError(String message, {required Color background}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(message),
+          backgroundColor: background,
+          duration: const Duration(seconds: 3),
+        ),
+      );
+    setState(() => _quizState = QuizState.instructing);
+    _startTimer();
+  }
+
+  Future<void> _nextQuestion() async {
+    // _correctCount is incremented inside _evaluateSign() the moment a
+    // verdict comes back, so we don't tally it again here.
     if (_currentQuestionIndex < _totalQuestions) {
       setState(() {
         _currentQuestionIndex++;
@@ -117,12 +400,182 @@ class _QuizScreenState extends State<QuizScreen> {
       });
       _startTimer();
     } else {
-      // Quiz finished - award points and check achievements
+      _timer?.cancel();
+      await _showResultsDialog();
       await _completeQuiz();
       if (mounted) {
         Navigator.of(context).pop();
       }
     }
+  }
+
+  Future<void> _showResultsDialog() async {
+    if (!mounted) return;
+    final marks = _correctCount;
+    final correctSigns =
+        _history.where((e) => e.correct).map((e) => e.target).toList();
+    final wrongSigns =
+        _history.where((e) => !e.correct).map((e) => e.target).toList();
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+        ),
+        title: Text(
+          'Quiz Complete!',
+          style: GoogleFonts.nunito(fontWeight: FontWeight.bold),
+          textAlign: TextAlign.center,
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Text(
+                  'You scored',
+                  style: GoogleFonts.nunito(
+                    fontSize: 14,
+                    color: Colors.grey.shade700,
+                  ),
+                ),
+              ),
+              Center(
+                child: Text(
+                  '$marks / $_totalQuestions',
+                  style: GoogleFonts.nunito(
+                    fontSize: 40,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.blue.shade800,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              _buildHistorySection(
+                title: 'Correct',
+                icon: Icons.check_circle,
+                accent: Colors.green.shade700,
+                background: Colors.green.shade50,
+                items: correctSigns,
+                emptyText: 'None this time',
+              ),
+              const SizedBox(height: 12),
+              _buildHistorySection(
+                title: 'Try Again',
+                icon: Icons.cancel,
+                accent: Colors.red.shade700,
+                background: Colors.red.shade50,
+                items: wrongSigns,
+                emptyText: 'Perfect run!',
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Visit the Instructor feature to practice these signs.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.nunito(
+                  fontSize: 13,
+                  color: Colors.grey.shade700,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          Center(
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.blue.shade700,
+                foregroundColor: Colors.white,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(
+                'Continue',
+                style: GoogleFonts.nunito(fontWeight: FontWeight.bold),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHistorySection({
+    required String title,
+    required IconData icon,
+    required Color accent,
+    required Color background,
+    required List<String> items,
+    required String emptyText,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: accent.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 18, color: accent),
+              const SizedBox(width: 6),
+              Text(
+                title,
+                style: GoogleFonts.nunito(
+                  fontWeight: FontWeight.bold,
+                  color: accent,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (items.isEmpty)
+            Text(
+              emptyText,
+              style: GoogleFonts.nunito(
+                fontStyle: FontStyle.italic,
+                color: Colors.grey.shade600,
+              ),
+            )
+          else
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: items
+                  .map(
+                    (sign) => Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: accent),
+                      ),
+                      child: Text(
+                        sign,
+                        style: GoogleFonts.nunito(
+                          fontWeight: FontWeight.bold,
+                          color: accent,
+                        ),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+        ],
+      ),
+    );
   }
 
   Future<void> _completeQuiz() async {
@@ -132,20 +585,19 @@ class _QuizScreenState extends State<QuizScreen> {
         // Demo mode - just show completion message
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Quiz completed! (Demo mode)'),
+            SnackBar(
+              content: Text('Quiz completed! Score: $_correctCount/$_totalQuestions (Demo mode)'),
               backgroundColor: Colors.blue,
-              duration: Duration(seconds: 2),
+              duration: const Duration(seconds: 2),
             ),
           );
         }
         return;
       }
 
-      // Calculate points based on average accuracy
-      // For now, use a simple calculation: 10 points per question * accuracy percentage
-      final totalAccuracy = _accuracy; // This is the last question's accuracy
-      final pointsEarned = ((_totalQuestions * 10) * (totalAccuracy / 100)).round();
+      // Score is out of 5: award 10 points per correct answer.
+      final totalAccuracy = ((_correctCount / _totalQuestions) * 100).round();
+      final pointsEarned = _correctCount * 10;
 
       // Create pending reward instead of auto-awarding
       try {
@@ -175,11 +627,12 @@ class _QuizScreenState extends State<QuizScreen> {
         print('📝 Creating quiz completion records...');
         
         // Award points immediately (not as pending reward)
+        final modeLabel = widget.mode == QuizMode.digits ? 'Numbers' : 'Alphabets';
         await RewardService.awardPoints(
           userId: user.id,
           points: pointsEarned,
           source: 'quiz',
-          description: 'Completed quiz with $totalAccuracy% accuracy',
+          description: '$modeLabel quiz: $_correctCount/$_totalQuestions ($totalAccuracy%)',
         );
 
         print('✅ Quiz points awarded: $pointsEarned');
@@ -261,6 +714,8 @@ class _QuizScreenState extends State<QuizScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _cameraController?.dispose();
+    _webCamera?.dispose();
     super.dispose();
   }
 
@@ -273,6 +728,10 @@ class _QuizScreenState extends State<QuizScreen> {
       );
     }
 
+    final title = widget.mode == QuizMode.digits
+        ? 'Numbers Quiz'
+        : 'Alphabets Quiz';
+
     return Scaffold(
       backgroundColor: const Color(0xFFF0F4F8),
       appBar: AppBar(
@@ -280,7 +739,7 @@ class _QuizScreenState extends State<QuizScreen> {
           icon: const Icon(Icons.close),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Text('Quiz Time!', style: GoogleFonts.nunito(fontWeight: FontWeight.bold)),
+        title: Text(title, style: GoogleFonts.nunito(fontWeight: FontWeight.bold)),
         backgroundColor: Colors.blue.shade700,
         foregroundColor: Colors.white,
       ),
@@ -310,8 +769,16 @@ class _QuizScreenState extends State<QuizScreen> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
-          'Question $_currentQuestionIndex/$_totalQuestions',
+          'Q $_currentQuestionIndex/$_totalQuestions',
           style: GoogleFonts.nunito(fontSize: 18, fontWeight: FontWeight.bold),
+        ),
+        Chip(
+          avatar: Icon(Icons.star_rounded, size: 18, color: Colors.amber.shade900),
+          label: Text(
+            'Score $_correctCount/$_totalQuestions',
+            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.amber.shade900),
+          ),
+          backgroundColor: Colors.amber.shade100,
         ),
         Chip(
           avatar: Icon(Icons.timer_outlined, size: 18, color: Colors.blue.shade900),
@@ -326,6 +793,8 @@ class _QuizScreenState extends State<QuizScreen> {
   }
 
   Widget _buildInstructionCard() {
+    final target = _questions[_currentQuestionIndex - 1];
+    final kind = widget.mode == QuizMode.digits ? 'number' : 'letter';
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -333,88 +802,175 @@ class _QuizScreenState extends State<QuizScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Text(
-        "Show me the sign for '${_questions[_currentQuestionIndex - 1]}'",
-        textAlign: TextAlign.center,
-        style: GoogleFonts.nunito(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.grey.shade800),
+      child: Column(
+        children: [
+          Text(
+            "Sign this $kind",
+            style: GoogleFonts.nunito(
+              fontSize: 14,
+              color: Colors.grey.shade600,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            target,
+            style: GoogleFonts.nunito(
+              fontSize: 48,
+              fontWeight: FontWeight.bold,
+              color: Colors.blue.shade800,
+            ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildCameraView() {
-    return Container(
-      decoration: BoxDecoration(
+    final Widget inner;
+
+    if (_cameraError != null) {
+      inner = Container(
         color: Colors.black,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.camera_alt_outlined, color: Colors.white54, size: 60),
-            SizedBox(height: 8),
-            Text('Camera View Placeholder', style: TextStyle(color: Colors.white54)),
-          ],
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.videocam_off,
+                    color: Colors.white54, size: 48),
+                const SizedBox(height: 12),
+                Text(
+                  _cameraError!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70),
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton.icon(
+                  onPressed: () {
+                    setState(() {
+                      _cameraError = null;
+                      _cameraReady = false;
+                    });
+                    _initCamera();
+                  },
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Retry camera'),
+                ),
+              ],
+            ),
+          ),
         ),
+      );
+    } else if (!_cameraReady) {
+      inner = Container(
+        color: Colors.black,
+        child: const Center(
+          child: CircularProgressIndicator(color: Colors.white),
+        ),
+      );
+    } else if (kIsWeb && _webCamera != null) {
+      inner = AspectRatio(
+        aspectRatio: 4 / 3,
+        child: _webCamera!.buildPreview(),
+      );
+    } else if (_cameraController != null) {
+      inner = AspectRatio(
+        aspectRatio: _cameraController!.value.aspectRatio,
+        child: CameraPreview(_cameraController!),
+      );
+    } else {
+      inner = Container(
+        color: Colors.black,
+        child: const Center(
+          child: CircularProgressIndicator(color: Colors.white),
+        ),
+      );
+    }
+
+    // The green/red border + glow IS the per-question feedback. We
+    // animate the decoration so the flash fades in/out instead of
+    // popping abruptly.
+    final flash = _flashBorderColor;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: flash ?? Colors.transparent,
+          width: 6,
+        ),
+        boxShadow: flash != null
+            ? [
+                BoxShadow(
+                  color: flash.withValues(alpha: 0.55),
+                  blurRadius: 18,
+                  spreadRadius: 2,
+                ),
+              ]
+            : null,
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: inner,
       ),
     );
   }
 
   Widget _buildFeedbackArea() {
+    // The bottom strip is intentionally simple now: an Evaluate button
+    // when waiting for input, a slim spinner while we hit the server,
+    // and an empty (but same-height) placeholder during the
+    // green/red border flash so the layout doesn't jump.
     switch (_quizState) {
       case QuizState.instructing:
         return SizedBox(
           width: double.infinity,
           height: 50,
-          child: ElevatedButton(
-            onPressed: _simulateEvaluation,
+          child: ElevatedButton.icon(
+            onPressed: _cameraReady ? _evaluateSign : null,
+            icon: const Icon(Icons.camera),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.blue.shade700,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              disabledBackgroundColor: Colors.blue.shade200,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
-            child: Text('Evaluate My Sign', style: GoogleFonts.nunito(fontWeight: FontWeight.bold, fontSize: 16)),
+            label: Text(
+              'Evaluate My Sign',
+              style:
+                  GoogleFonts.nunito(fontWeight: FontWeight.bold, fontSize: 16),
+            ),
           ),
         );
       case QuizState.evaluating:
-        return const Center(child: CircularProgressIndicator());
-      case QuizState.feedback:
-        return Column(
-          children: [
-            Container(
-              padding: ResponsiveHelper.responsivePadding(context),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Column(
-                children: [
-                  Text(_feedbackMessage, style: GoogleFonts.nunito(fontSize: 20, fontWeight: FontWeight.bold)),
-                  Text('Accuracy: $_accuracy%', style: const TextStyle(fontSize: 16)),
-                  const SizedBox(height: 8),
-                  Text(_feedbackTip, style: const TextStyle(color: Colors.grey), textAlign: TextAlign.center),
-                ],
+        return SizedBox(
+          height: 50,
+          child: Center(
+            child: SizedBox(
+              width: 28,
+              height: 28,
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                color: Colors.blue.shade700,
               ),
             ),
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton(
-                onPressed: _nextQuestion,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.green.shade600,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-                child: Text(
-                  _currentQuestionIndex < _totalQuestions ? 'Next Question' : 'Finish Quiz',
-                  style: GoogleFonts.nunito(fontWeight: FontWeight.bold, fontSize: 16),
-                ),
-              ),
-            ),
-          ],
+          ),
         );
+      case QuizState.feedback:
+        return const SizedBox(height: 50);
     }
   }
+}
+
+/// One question's outcome. Captured the moment a verdict comes back and
+/// rendered in the end-of-quiz history dialog.
+class _QuizResultEntry {
+  final String target;
+  final bool correct;
+  const _QuizResultEntry({required this.target, required this.correct});
 }

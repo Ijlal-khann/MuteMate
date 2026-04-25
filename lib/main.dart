@@ -8,6 +8,8 @@ import 'package:mutemate/screens/feature_lecture_screen.dart';
 import 'package:mutemate/screens/feature_instructor_screen.dart';
 import 'package:mutemate/screens/feature_games_screen.dart';
 import 'package:mutemate/screens/feature_translator_screen.dart';
+import 'package:mutemate/screens/sign_practice_screen.dart';
+import 'package:mutemate/screens/sign_to_speech_screen.dart';
 import 'package:mutemate/screens/quiz_screen.dart';
 import 'package:mutemate/screens/shop_screen.dart';
 import 'package:mutemate/screens/parent_dashboard_screen.dart';
@@ -85,7 +87,12 @@ class MyApp extends StatelessWidget {
         FeatureInstructorScreen.routeName: (_) => const FeatureInstructorScreen(),
         FeatureGamesScreen.routeName: (_) => const FeatureGamesScreen(),
         FeatureTranslatorScreen.routeName: (_) => const FeatureTranslatorScreen(),
-        QuizScreen.routeName: (_) => const QuizScreen(),
+        SignPracticeScreen.routeName: (_) => const SignPracticeScreen(),
+        SignToSpeechScreen.routeName: (_) => const SignToSpeechScreen(),
+        // QuizScreen intentionally NOT in the routes map: the routes map takes
+        // priority over onGenerateRoute, which would drop the QuizArgs we use
+        // to switch between alphabets and numbers quizzes. onGenerateRoute
+        // below handles QuizScreen.routeName and reads the mode from args.
         ShopScreen.routeName: (_) => const ShopScreen(),
         ParentDashboardScreen.routeName: (_) => const ParentDashboardScreen(),
         AdminDashboardScreen.routeName: (_) => const AdminDashboardScreen(),
@@ -142,6 +149,24 @@ class MyApp extends StatelessWidget {
             title: title,
             subtitle: subtitle,
           );
+          return createRoute(
+            page,
+            transitionType: RouteTransitionType.slideFade,
+          );
+        }
+
+        // Handle QuizScreen with quiz mode argument (alphabets vs numbers).
+        // This must live OUTSIDE the `routes.containsKey` branch because
+        // `/quiz` is deliberately not in the routes map - if it were, the
+        // routes map would take priority over onGenerateRoute and drop the
+        // QuizArgs we depend on.
+        if (routeName == QuizScreen.routeName) {
+          final args = settings.arguments;
+          QuizMode mode = QuizMode.letters;
+          if (args is QuizArgs) {
+            mode = args.mode;
+          }
+          final page = QuizScreen(mode: mode);
           return createRoute(
             page,
             transitionType: RouteTransitionType.slideFade,

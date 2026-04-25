@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import '../models/chat_message.dart';
 import '../services/signbuddy_service.dart';
+
+// ─── Theme constants (mirrors parent dashboard palette) ──────────────────────
+const Color _navy  = Color(0xFF1E3A8A);
+const Color _blue  = Color(0xFF3B82F6);
+const Color _slate = Color(0xFFF1F5F9);
 
 class SignBuddyChatScreen extends StatefulWidget {
   final SignBuddyService signBuddyService;
@@ -22,22 +28,10 @@ class _SignBuddyChatScreenState extends State<SignBuddyChatScreen>
   final ScrollController _scrollController = ScrollController();
   final FocusNode _focusNode = FocusNode();
   bool _isLoading = false;
-  late AnimationController _gradientController;
-
-  // Beautiful teal/coral gradient theme
-  static const Color _primaryColor = Color(0xFF00B4A2);
-  static const Color _secondaryColor = Color(0xFF00D4AA);
-  static const Color _accentColor = Color(0xFFFF6B6B);
-  static const Color _darkBg = Color(0xFF0D1B2A);
-  static const Color _cardBg = Color(0xFF1B2838);
 
   @override
   void initState() {
     super.initState();
-    _gradientController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 8),
-    )..repeat(reverse: true);
     _addWelcomeMessage();
   }
 
@@ -69,7 +63,6 @@ class _SignBuddyChatScreenState extends State<SignBuddyChatScreen>
     _textController.dispose();
     _scrollController.dispose();
     _focusNode.dispose();
-    _gradientController.dispose();
     for (final controller in _messageAnimations) {
       controller.dispose();
     }
@@ -95,36 +88,26 @@ class _SignBuddyChatScreenState extends State<SignBuddyChatScreen>
     final userMessage = ChatMessage.user(text: text);
     _addMessageWithAnimation(userMessage);
 
-    setState(() {
-      _isLoading = true;
-    });
-
+    setState(() => _isLoading = true);
     _textController.clear();
     _scrollToBottom();
 
     try {
       final response = await widget.signBuddyService.sendMessage(text);
       _addMessageWithAnimation(response);
-
-      if (response.hasSign) {
-        print('📱 Sign keyword received: ${response.sign}');
-      }
     } on SignBuddyException catch (e) {
       _addMessageWithAnimation(ChatMessage.assistant(
         text: "Oops! Having trouble connecting. Please try again. (${e.message})",
         sign: null,
       ));
     } catch (e) {
-       _addMessageWithAnimation(ChatMessage.assistant(
+      _addMessageWithAnimation(ChatMessage.assistant(
         text: "Oops! An unexpected error occurred. Please try again.",
         sign: null,
       ));
     }
 
-    setState(() {
-      _isLoading = false;
-    });
-
+    setState(() => _isLoading = false);
     _scrollToBottom();
     _focusNode.requestFocus();
   }
@@ -132,53 +115,34 @@ class _SignBuddyChatScreenState extends State<SignBuddyChatScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: AnimatedBuilder(
-        animation: _gradientController,
-        builder: (context, child) {
-          return Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  _darkBg,
-                  Color.lerp(_darkBg, const Color(0xFF1A3A4A), _gradientController.value)!,
-                  _darkBg,
-                ],
-                stops: [0.0, 0.5 + (_gradientController.value * 0.2), 1.0],
+      backgroundColor: _slate,
+      body: SafeArea(
+        child: Column(
+          children: [
+            _buildAppBar(),
+            Expanded(
+              child: ListView.builder(
+                controller: _scrollController,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                itemCount: _messages.length + (_isLoading ? 1 : 0),
+                itemBuilder: (context, index) {
+                  if (_isLoading && index == _messages.length) {
+                    return const _TypingIndicator();
+                  }
+                  return _MessageBubble(
+                    message: _messages[index],
+                    animation: _messageAnimations[index],
+                  );
+                },
               ),
             ),
-            child: child,
-          );
-        },
-        child: SafeArea(
-          child: Column(
-            children: [
-              _buildAppBar(),
-              Expanded(
-                child: ListView.builder(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-                  itemCount: _messages.length + (_isLoading ? 1 : 0),
-                  itemBuilder: (context, index) {
-                    if (_isLoading && index == _messages.length) {
-                      return const _TypingIndicator();
-                    }
-                    return _MessageBubble(
-                      message: _messages[index],
-                      animation: _messageAnimations[index],
-                    );
-                  },
-                ),
-              ),
-              _ChatInputBar(
-                controller: _textController,
-                focusNode: _focusNode,
-                isLoading: _isLoading,
-                onSend: _sendMessage,
-              ),
-            ],
-          ),
+            _ChatInputBar(
+              controller: _textController,
+              focusNode: _focusNode,
+              isLoading: _isLoading,
+              onSend: _sendMessage,
+            ),
+          ],
         ),
       ),
     );
@@ -186,60 +150,61 @@ class _SignBuddyChatScreenState extends State<SignBuddyChatScreen>
 
   Widget _buildAppBar() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
       child: Row(
         children: [
-          // Animated logo
+          // Logo — navy→blue gradient matching parent dashboard hero
           TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: 1),
-            duration: const Duration(milliseconds: 800),
+            duration: const Duration(milliseconds: 600),
             curve: Curves.elasticOut,
-            builder: (context, value, child) {
-              return Transform.scale(
-                scale: value,
-                child: child,
-              );
-            },
+            builder: (context, value, child) =>
+                Transform.scale(scale: value, child: child),
             child: Container(
-              width: 50,
-              height: 50,
+              width: 46,
+              height: 46,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [_primaryColor, _secondaryColor],
+                  colors: [_navy, _blue],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(14),
                 boxShadow: [
                   BoxShadow(
-                    color: _primaryColor.withOpacity(0.4),
-                    blurRadius: 20,
-                    offset: const Offset(0, 8),
+                    color: _navy.withValues(alpha: 0.3),
+                    blurRadius: 14,
+                    offset: const Offset(0, 6),
                   ),
                 ],
               ),
               child: const Center(
-                child: Text('🤟', style: TextStyle(fontSize: 26)),
+                child: Text('🤟', style: TextStyle(fontSize: 24)),
               ),
             ),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ShaderMask(
-                  shaderCallback: (bounds) => const LinearGradient(
-                    colors: [_primaryColor, _secondaryColor, _accentColor],
-                  ).createShader(bounds),
-                  child: const Text(
-                    'SignBuddy',
-                    style: TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      letterSpacing: -0.5,
-                    ),
+                Text(
+                  'SignBuddy',
+                  style: GoogleFonts.nunito(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: const Color(0xFF1E293B),
+                    letterSpacing: -0.3,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -249,12 +214,12 @@ class _SignBuddyChatScreenState extends State<SignBuddyChatScreen>
                       width: 8,
                       height: 8,
                       decoration: BoxDecoration(
-                        color: _secondaryColor,
+                        color: const Color(0xFF22C55E),
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: _secondaryColor.withOpacity(0.6),
-                            blurRadius: 8,
+                            color: const Color(0xFF22C55E).withValues(alpha: 0.5),
+                            blurRadius: 6,
                           ),
                         ],
                       ),
@@ -262,10 +227,10 @@ class _SignBuddyChatScreenState extends State<SignBuddyChatScreen>
                     const SizedBox(width: 6),
                     Text(
                       'Online • Ready to help',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.white.withOpacity(0.6),
-                        fontWeight: FontWeight.w500,
+                      style: GoogleFonts.nunito(
+                        fontSize: 12,
+                        color: const Color(0xFF64748B),
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -273,14 +238,13 @@ class _SignBuddyChatScreenState extends State<SignBuddyChatScreen>
               ],
             ),
           ),
-          // Menu button with glow
           Container(
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.1),
+              color: _slate,
               borderRadius: BorderRadius.circular(12),
             ),
             child: IconButton(
-              icon: Icon(Icons.more_vert, color: Colors.white.withOpacity(0.7)),
+              icon: const Icon(Icons.more_vert, color: Color(0xFF94A3B8)),
               onPressed: () {},
             ),
           ),
@@ -289,6 +253,8 @@ class _SignBuddyChatScreenState extends State<SignBuddyChatScreen>
     );
   }
 }
+
+// ─── Message Bubble ───────────────────────────────────────────────────────────
 
 class _MessageBubble extends StatelessWidget {
   final ChatMessage message;
@@ -299,11 +265,6 @@ class _MessageBubble extends StatelessWidget {
     required this.animation,
   });
 
-  static const Color _primaryColor = Color(0xFF00B4A2);
-  static const Color _secondaryColor = Color(0xFF00D4AA);
-  static const Color _accentColor = Color(0xFFFF6B6B);
-  static const Color _cardBg = Color(0xFF1B2838);
-
   @override
   Widget build(BuildContext context) {
     final isUser = message.role == MessageRole.user;
@@ -313,124 +274,129 @@ class _MessageBubble extends StatelessWidget {
       builder: (context, child) {
         final slideValue = Curves.easeOutCubic.transform(animation.value);
         final fadeValue = Curves.easeOut.transform(animation.value);
-        
         return Transform.translate(
           offset: Offset(isUser ? 30 * (1 - slideValue) : -30 * (1 - slideValue), 0),
-          child: Opacity(
-            opacity: fadeValue,
-            child: child,
-          ),
+          child: Opacity(opacity: fadeValue, child: child),
         );
       },
       child: Padding(
         padding: const EdgeInsets.only(bottom: 20),
         child: Row(
-          mainAxisAlignment: isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+          mainAxisAlignment:
+              isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
+            // Bot avatar
             if (!isUser) ...[
               Container(
-                width: 38,
-                height: 38,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [_primaryColor, _secondaryColor],
+                    colors: [_navy, _blue],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
-                      color: _primaryColor.withOpacity(0.3),
-                      blurRadius: 12,
+                      color: _navy.withValues(alpha: 0.25),
+                      blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),
                   ],
                 ),
                 child: const Center(
-                  child: Text('🤟', style: TextStyle(fontSize: 18)),
+                  child: Text('🤟', style: TextStyle(fontSize: 17)),
                 ),
               ),
               const SizedBox(width: 10),
             ],
+
             Flexible(
               child: Column(
-                crossAxisAlignment: isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+                crossAxisAlignment:
+                    isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
                 children: [
+                  // Main bubble
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(
                       gradient: isUser
                           ? const LinearGradient(
-                              colors: [_primaryColor, _secondaryColor],
+                              colors: [_navy, _blue],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             )
                           : null,
-                      color: isUser ? null : _cardBg,
+                      color: isUser ? null : Colors.white,
                       borderRadius: BorderRadius.only(
-                        topLeft: const Radius.circular(24),
-                        topRight: const Radius.circular(24),
-                        bottomLeft: Radius.circular(isUser ? 24 : 6),
-                        bottomRight: Radius.circular(isUser ? 6 : 24),
+                        topLeft: const Radius.circular(20),
+                        topRight: const Radius.circular(20),
+                        bottomLeft: Radius.circular(isUser ? 20 : 4),
+                        bottomRight: Radius.circular(isUser ? 4 : 20),
                       ),
                       boxShadow: [
                         BoxShadow(
                           color: isUser
-                              ? _primaryColor.withOpacity(0.3)
-                              : Colors.black.withOpacity(0.2),
-                          blurRadius: 16,
-                          offset: const Offset(0, 6),
+                              ? _navy.withValues(alpha: 0.25)
+                              : Colors.black.withValues(alpha: 0.06),
+                          blurRadius: 14,
+                          offset: const Offset(0, 4),
                         ),
                       ],
                     ),
                     child: Text(
                       message.text,
-                      style: TextStyle(
-                        color: isUser ? Colors.white : Colors.white.withOpacity(0.9),
+                      style: GoogleFonts.nunito(
+                        color: isUser
+                            ? Colors.white
+                            : const Color(0xFF334155),
                         fontSize: 15,
                         height: 1.5,
-                        fontWeight: FontWeight.w400,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ),
-                  // Show GIF if available
+
+                  // GIF preview
                   if (message.hasGif) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     Container(
                       constraints: const BoxConstraints(maxWidth: 300),
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(16),
                         boxShadow: [
                           BoxShadow(
-                            color: _primaryColor.withOpacity(0.2),
-                            blurRadius: 20,
-                            offset: const Offset(0, 8),
+                            color: Colors.black.withValues(alpha: 0.08),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
                           ),
                         ],
                       ),
                       child: ClipRRect(
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(16),
                         child: Stack(
                           children: [
                             Image.network(
                               message.gifUrl!,
                               fit: BoxFit.cover,
-                              loadingBuilder: (context, child, loadingProgress) {
-                                if (loadingProgress == null) return child;
+                              loadingBuilder: (context, child, progress) {
+                                if (progress == null) return child;
                                 return Container(
                                   height: 180,
                                   width: 300,
                                   decoration: BoxDecoration(
-                                    color: _cardBg,
-                                    borderRadius: BorderRadius.circular(20),
+                                    color: _slate,
+                                    borderRadius: BorderRadius.circular(16),
                                   ),
-                                  child: Center(
+                                  child: const Center(
                                     child: SizedBox(
-                                      width: 40,
-                                      height: 40,
+                                      width: 36,
+                                      height: 36,
                                       child: CircularProgressIndicator(
-                                        color: _primaryColor,
+                                        color: _navy,
                                         strokeWidth: 3,
                                       ),
                                     ),
@@ -442,43 +408,40 @@ class _MessageBubble extends StatelessWidget {
                                   height: 100,
                                   width: 300,
                                   decoration: BoxDecoration(
-                                    color: _cardBg,
-                                    borderRadius: BorderRadius.circular(20),
+                                    color: _slate,
+                                    borderRadius: BorderRadius.circular(16),
                                   ),
-                                  child: Center(
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(Icons.error_outline,
-                                            color: Colors.white.withOpacity(0.5)),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          'GIF unavailable',
-                                          style: TextStyle(
-                                            color: Colors.white.withOpacity(0.5),
-                                            fontSize: 12,
-                                          ),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(Icons.error_outline,
+                                          color: Colors.grey.shade400),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'GIF unavailable',
+                                        style: GoogleFonts.nunito(
+                                          color: Colors.grey.shade400,
+                                          fontSize: 12,
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
                                 );
                               },
                             ),
-                            // GIPHY attribution badge
                             Positioned(
-                              bottom: 10,
-                              right: 10,
+                              bottom: 8,
+                              right: 8,
                               child: Container(
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 4),
+                                    horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
-                                  color: Colors.black.withOpacity(0.7),
+                                  color: Colors.black.withValues(alpha: 0.6),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
-                                child: const Text(
+                                child: Text(
                                   'via GIPHY',
-                                  style: TextStyle(
+                                  style: GoogleFonts.nunito(
                                     color: Colors.white,
                                     fontSize: 10,
                                     fontWeight: FontWeight.w600,
@@ -491,36 +454,31 @@ class _MessageBubble extends StatelessWidget {
                       ),
                     ),
                   ],
+
+                  // Sign keyword badge
                   if (message.hasSign) ...[
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            _accentColor.withOpacity(0.2),
-                            _accentColor.withOpacity(0.1),
-                          ],
-                        ),
-                        borderRadius: BorderRadius.circular(14),
+                        color: const Color(0xFFEFF6FF),
+                        borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: _accentColor.withOpacity(0.4),
+                          color: _blue.withValues(alpha: 0.4),
                           width: 1,
                         ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(
-                            Icons.front_hand_rounded,
-                            size: 16,
-                            color: _accentColor,
-                          ),
-                          const SizedBox(width: 8),
+                          const Icon(Icons.front_hand_rounded,
+                              size: 15, color: _navy),
+                          const SizedBox(width: 6),
                           Text(
                             'Sign: ${message.sign}',
-                            style: TextStyle(
-                              color: _accentColor,
+                            style: GoogleFonts.nunito(
+                              color: _navy,
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                             ),
@@ -532,27 +490,28 @@ class _MessageBubble extends StatelessWidget {
                 ],
               ),
             ),
+
+            // User avatar
             if (isUser) ...[
               const SizedBox(width: 10),
               Container(
-                width: 38,
-                height: 38,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      Colors.white.withOpacity(0.2),
-                      Colors.white.withOpacity(0.1),
+                      _navy.withValues(alpha: 0.15),
+                      _blue.withValues(alpha: 0.1),
                     ],
                   ),
                   borderRadius: BorderRadius.circular(12),
-                ),
-                child: Center(
-                  child: Icon(
-                    Icons.person_rounded,
-                    size: 20,
-                    color: Colors.white.withOpacity(0.8),
+                  border: Border.all(
+                    color: _navy.withValues(alpha: 0.2),
+                    width: 1.5,
                   ),
                 ),
+                child: Icon(Icons.person_rounded,
+                    size: 20, color: _navy.withValues(alpha: 0.7)),
               ),
             ],
           ],
@@ -561,6 +520,8 @@ class _MessageBubble extends StatelessWidget {
     );
   }
 }
+
+// ─── Typing Indicator ─────────────────────────────────────────────────────────
 
 class _TypingIndicator extends StatefulWidget {
   const _TypingIndicator();
@@ -572,10 +533,6 @@ class _TypingIndicator extends StatefulWidget {
 class _TypingIndicatorState extends State<_TypingIndicator>
     with SingleTickerProviderStateMixin {
   late AnimationController _controller;
-
-  static const Color _primaryColor = Color(0xFF00B4A2);
-  static const Color _secondaryColor = Color(0xFF00D4AA);
-  static const Color _cardBg = Color(0xFF1B2838);
 
   @override
   void initState() {
@@ -600,43 +557,43 @@ class _TypingIndicatorState extends State<_TypingIndicator>
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Container(
-            width: 38,
-            height: 38,
+            width: 36,
+            height: 36,
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [_primaryColor, _secondaryColor],
+                colors: [_navy, _blue],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(12),
               boxShadow: [
                 BoxShadow(
-                  color: _primaryColor.withOpacity(0.3),
-                  blurRadius: 12,
+                  color: _navy.withValues(alpha: 0.25),
+                  blurRadius: 10,
                   offset: const Offset(0, 4),
                 ),
               ],
             ),
             child: const Center(
-              child: Text('🤟', style: TextStyle(fontSize: 18)),
+              child: Text('🤟', style: TextStyle(fontSize: 17)),
             ),
           ),
           const SizedBox(width: 10),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
             decoration: BoxDecoration(
-              color: _cardBg,
+              color: Colors.white,
               borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(24),
-                topRight: Radius.circular(24),
-                bottomLeft: Radius.circular(6),
-                bottomRight: Radius.circular(24),
+                topLeft: Radius.circular(20),
+                topRight: Radius.circular(20),
+                bottomLeft: Radius.circular(4),
+                bottomRight: Radius.circular(20),
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.2),
-                  blurRadius: 16,
-                  offset: const Offset(0, 6),
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
                 ),
               ],
             ),
@@ -651,7 +608,6 @@ class _TypingIndicatorState extends State<_TypingIndicator>
                     final bounce = value < 0.5
                         ? Curves.easeOut.transform(value * 2)
                         : Curves.easeIn.transform((1 - value) * 2);
-                    
                     return Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 3),
                       child: Transform.translate(
@@ -660,19 +616,12 @@ class _TypingIndicatorState extends State<_TypingIndicator>
                           width: 10,
                           height: 10,
                           decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                _primaryColor.withOpacity(0.5 + bounce * 0.5),
-                                _secondaryColor.withOpacity(0.5 + bounce * 0.5),
-                              ],
+                            color: Color.lerp(
+                              _navy.withValues(alpha: 0.4),
+                              _blue,
+                              bounce,
                             ),
                             shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: _primaryColor.withOpacity(bounce * 0.5),
-                                blurRadius: 8,
-                              ),
-                            ],
                           ),
                         ),
                       ),
@@ -687,6 +636,8 @@ class _TypingIndicatorState extends State<_TypingIndicator>
     );
   }
 }
+
+// ─── Chat Input Bar ───────────────────────────────────────────────────────────
 
 class _ChatInputBar extends StatefulWidget {
   final TextEditingController controller;
@@ -709,10 +660,6 @@ class _ChatInputBarState extends State<_ChatInputBar>
     with SingleTickerProviderStateMixin {
   late AnimationController _buttonController;
   bool _hasText = false;
-
-  static const Color _primaryColor = Color(0xFF00B4A2);
-  static const Color _secondaryColor = Color(0xFF00D4AA);
-  static const Color _cardBg = Color(0xFF1B2838);
 
   @override
   void initState() {
@@ -749,29 +696,30 @@ class _ChatInputBarState extends State<_ChatInputBar>
       padding: EdgeInsets.only(
         left: 16,
         right: 16,
-        top: 16,
-        bottom: MediaQuery.of(context).padding.bottom + 16,
+        top: 12,
+        bottom: MediaQuery.of(context).padding.bottom + 12,
       ),
       decoration: BoxDecoration(
-        color: _cardBg.withOpacity(0.8),
-        border: Border(
-          top: BorderSide(
-            color: _primaryColor.withOpacity(0.2),
-            width: 1,
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, -2),
           ),
-        ),
+        ],
       ),
       child: Row(
         children: [
           Expanded(
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.08),
+                color: _slate,
                 borderRadius: BorderRadius.circular(28),
                 border: Border.all(
                   color: _hasText
-                      ? _primaryColor.withOpacity(0.5)
-                      : Colors.white.withOpacity(0.1),
+                      ? _navy.withValues(alpha: 0.4)
+                      : const Color(0xFFE2E8F0),
                   width: 1.5,
                 ),
               ),
@@ -781,68 +729,67 @@ class _ChatInputBarState extends State<_ChatInputBar>
                 enabled: !widget.isLoading,
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => widget.onSend(),
-                style: const TextStyle(
-                  fontSize: 16,
-                  color: Colors.black,
+                style: GoogleFonts.nunito(
+                  fontSize: 15,
+                  color: const Color(0xFF1E293B),
+                  fontWeight: FontWeight.w500,
                 ),
                 decoration: InputDecoration(
                   hintText: 'Ask about a sign...',
-                  hintStyle: TextStyle(
-                    color: Colors.white.withOpacity(0.4),
+                  hintStyle: GoogleFonts.nunito(
+                    color: const Color(0xFF94A3B8),
                     fontWeight: FontWeight.w400,
+                    fontSize: 15,
                   ),
                   border: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 22,
+                    horizontal: 20,
                     vertical: 14,
                   ),
                   prefixIcon: Padding(
-                    padding: const EdgeInsets.only(left: 16, right: 8),
+                    padding: const EdgeInsets.only(left: 14, right: 8),
                     child: Icon(
                       Icons.chat_bubble_outline_rounded,
-                      color: Colors.white.withOpacity(0.3),
-                      size: 22,
+                      color: _hasText ? _navy : const Color(0xFFCBD5E1),
+                      size: 20,
                     ),
                   ),
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 10),
           AnimatedBuilder(
             animation: _buttonController,
             builder: (context, child) {
-              final scale = 1.0 + (_buttonController.value * 0.1);
-              return Transform.scale(
-                scale: scale,
-                child: child,
-              );
+              final scale = 1.0 + (_buttonController.value * 0.08);
+              return Transform.scale(scale: scale, child: child);
             },
             child: GestureDetector(
               onTap: widget.isLoading ? null : widget.onSend,
               child: Container(
-                width: 54,
-                height: 54,
+                width: 50,
+                height: 50,
                 decoration: BoxDecoration(
-                  gradient: widget.isLoading || !_hasText
-                      ? LinearGradient(
-                          colors: [
-                            Colors.white.withOpacity(0.1),
-                            Colors.white.withOpacity(0.05),
-                          ],
-                        )
-                      : const LinearGradient(
-                          colors: [_primaryColor, _secondaryColor],
+                  gradient: _hasText && !widget.isLoading
+                      ? const LinearGradient(
+                          colors: [_navy, _blue],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
+                        )
+                      : LinearGradient(
+                          colors: [
+                            const Color(0xFFE2E8F0),
+                            const Color(0xFFCBD5E1),
+                          ],
                         ),
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(16),
                   boxShadow: _hasText && !widget.isLoading
                       ? [
                           BoxShadow(
-                            color: _primaryColor.withOpacity(0.4),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
+                            color: _navy.withValues(alpha: 0.3),
+                            blurRadius: 14,
+                            offset: const Offset(0, 5),
                           ),
                         ]
                       : null,
@@ -851,8 +798,8 @@ class _ChatInputBarState extends State<_ChatInputBar>
                   Icons.arrow_upward_rounded,
                   color: _hasText && !widget.isLoading
                       ? Colors.white
-                      : Colors.white.withOpacity(0.3),
-                  size: 26,
+                      : const Color(0xFF94A3B8),
+                  size: 24,
                 ),
               ),
             ),

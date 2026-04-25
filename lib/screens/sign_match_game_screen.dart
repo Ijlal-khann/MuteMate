@@ -200,7 +200,7 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen>
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF1a1a2e), Color(0xFF16213e), Color(0xFF0f3460)],
+                colors: [Color(0xFF4A0000), Color(0xFF7F0000), Color(0xFFB71C1C)],
               ),
               border: Border.all(color: Colors.amber.withOpacity(0.4), width: 2),
               boxShadow: [
@@ -253,8 +253,8 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen>
                       Navigator.of(context).pop();
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.amber,
-                      foregroundColor: Colors.black,
+                      backgroundColor: const Color(0xFFE53935),
+                      foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(25)),
                       elevation: 8,
@@ -308,7 +308,7 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen>
                     color: isMatched
                         ? Colors.amber.withOpacity(0.4)
                         : isSelected
-                            ? Colors.blue.withOpacity(0.3)
+                            ? Colors.redAccent.withOpacity(0.45)
                             : Colors.black.withOpacity(0.2),
                     blurRadius: isMatched ? 20 : isSelected ? 15 : 8,
                     spreadRadius: isMatched ? 2 : 0,
@@ -325,20 +325,17 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen>
                         child: Container(
                           decoration: BoxDecoration(
                             color: isMatched
-                                ? const Color(0xFF1a1a2e).withOpacity(0.9)
-                                : const Color(0xFF1a1a2e),
+                                ? const Color(0xFF4A0000).withOpacity(0.9)
+                                : const Color(0xFF4A0000),
                           ),
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
-                              Padding(
-                                padding: const EdgeInsets.all(2),
-                                child: Image.asset(
-                                  card.assetPath,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (ctx, err, st) =>
-                                      const Icon(Icons.image_not_supported_outlined, size: 40, color: Colors.grey),
-                                ),
+                              Image.asset(
+                                card.assetPath,
+                                fit: BoxFit.contain,
+                                errorBuilder: (ctx, err, st) =>
+                                    const Icon(Icons.image_not_supported_outlined, size: 40, color: Colors.grey),
                               ),
                               if (isMatched)
                                 Container(
@@ -365,7 +362,7 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen>
                           gradient: LinearGradient(
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
-                            colors: [Color(0xFF667eea), Color(0xFF764ba2)],
+                            colors: [Color(0xFFFF6B6B), Color(0xFFE53935)],
                           ),
                         ),
                         child: Stack(
@@ -406,18 +403,18 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen>
     return Scaffold(
       body: Stack(
         children: <Widget>[
-          // Animated gradient background
+          // Background — light red gradient
           Container(
             decoration: const BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF0f0c29), Color(0xFF302b63), Color(0xFF24243e)],
+                colors: [Color(0xFF7F0000), Color(0xFFB71C1C), Color(0xFFD32F2F)],
               ),
             ),
           ),
 
-          // Floating particles
+          // Floating particles — warm red/orange hue range
           ..._particles.map((p) => Positioned(
             left: p.x * size.width,
             top: p.y * size.height,
@@ -426,7 +423,7 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen>
               height: p.size,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: HSLColor.fromAHSL(0.3, p.hue, 0.8, 0.7).toColor(),
+                color: HSLColor.fromAHSL(0.35, (p.hue % 40), 0.9, 0.75).toColor(),
               ),
             )
                 .animate(onPlay: (c) => c.repeat(reverse: true))
@@ -517,7 +514,7 @@ class _SignMatchGameScreenState extends State<SignMatchGameScreen>
                             value: progress,
                             backgroundColor: Colors.white.withOpacity(0.1),
                             valueColor: AlwaysStoppedAnimation<Color>(
-                              progress == 1.0 ? Colors.amber : const Color(0xFF667eea),
+                              progress == 1.0 ? Colors.amber : const Color(0xFFFF6B6B),
                             ),
                           ),
                         ),

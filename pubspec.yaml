@@ -53,6 +53,12 @@ dependencies:
   audioplayers: ^6.1.0     # For playing translated speech audio
   video_player: ^2.9.2     # For playing lecture MP4 videos
   chewie: ^1.10.0           # Polished video player controls (seek, fullscreen)
+  speech_to_text: ^7.0.0   # On-device speech recognition for Speech to Sign
+  flutter_tts: ^4.2.0      # Text-to-speech for Sign-to-Speech translator
+  provider: ^6.1.2          # State management for Speech to Sign
+  speech_to_sign:
+    path: speech_to_sign
+  web: ^1.1.0               # HTML element interop for GIF rendering on web
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
@@ -95,6 +101,7 @@ flutter:
     - assets/signs/
     - assets/images/
     - assets/lectures/
+    - assets/instructor/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
