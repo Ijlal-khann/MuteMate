@@ -18,6 +18,7 @@ import 'package:mutemate/widgets/pending_rewards_list.dart';
 import 'package:mutemate/widgets/avatar_renderer.dart';
 import 'package:mutemate/widgets/animated_card.dart';
 import 'package:mutemate/utils/responsive_helper.dart';
+import 'package:mutemate/services/foxie_feedback_service.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -745,7 +746,10 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                                   imagePath: 'assets/dashboard/shop_cart.png',
                                   title: 'Gift Shop',
                                   index: 3,
-                                  onTap: () => Navigator.pushNamed(context, ShopScreen.routeName).then((_) => _loadAvatar()),
+                                  onTap: () {
+                                    FoxieFeedbackService().peekShop();
+                                    Navigator.pushNamed(context, ShopScreen.routeName);
+                                  },
                                 ),
                               ],
                             ),

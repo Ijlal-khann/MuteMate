@@ -13,6 +13,7 @@ import 'package:mutemate/services/web_camera_stub.dart'
     if (dart.library.html) 'package:mutemate/services/web_camera.dart';
 import 'package:mutemate/widgets/claim_celebration.dart';
 import 'package:mutemate/utils/responsive_helper.dart';
+import 'package:mutemate/services/foxie_feedback_service.dart';
 
 // To manage the different stages of the quiz interaction
 enum QuizState { instructing, evaluating, feedback }
@@ -401,12 +402,28 @@ class _QuizScreenState extends State<QuizScreen> {
       _startTimer();
     } else {
       _timer?.cancel();
-      await _showResultsDialog();
+      handleResult(_correctCount);
       await _completeQuiz();
       if (mounted) {
         Navigator.of(context).pop();
       }
     }
+  }
+
+  void handleResult(int score) {
+    int stars = 1;
+    if (score == 5) {
+      stars = 3;
+      FoxieFeedbackService().game3Stars();
+    } else if (score >= 3) {
+      stars = 2;
+      FoxieFeedbackService().game2Stars();
+    } else {
+      stars = 1;
+      FoxieFeedbackService().game1Star();
+    }
+
+    _showResultsDialog();
   }
 
   Future<void> _showResultsDialog() async {
@@ -426,7 +443,7 @@ class _QuizScreenState extends State<QuizScreen> {
         ),
         title: Text(
           'Quiz Complete!',
-          style: GoogleFonts.nunito(fontWeight: FontWeight.bold),
+          style: GoogleFonts.fredoka(fontWeight: FontWeight.bold),
           textAlign: TextAlign.center,
         ),
         content: SingleChildScrollView(
@@ -434,6 +451,18 @@ class _QuizScreenState extends State<QuizScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              const SizedBox(height: 140), // Space for Foxie Overlay
+              Center(
+                child: Text(
+                  _correctCount == 5 ? "LEGENDARY!" : (_correctCount >= 3 ? "GOOD JOB!" : "TRY AGAIN!"),
+                  style: GoogleFonts.fredoka(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.blue.shade800,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
               Center(
                 child: Text(
                   'You scored',

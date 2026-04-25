@@ -10,6 +10,8 @@ import 'package:mutemate/utils/responsive_helper.dart';
 import 'package:mutemate/widgets/animated_button.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter_animate/flutter_animate.dart';
+import 'package:mutemate/services/foxie_feedback_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class LoginScreen extends StatefulWidget {
   static const String routeName = '/login';
@@ -77,6 +79,22 @@ class _LoginScreenState extends State<LoginScreen> {
         final userProfile = result['userProfile'] as UserModel?;
         final userRole = userProfile?.role ?? _role;
 
+        // Foxie Welcome Reaction
+        if (userRole == 'child') {
+          final prefs = await SharedPreferences.getInstance();
+          final bool isFirstLogin = prefs.getBool('is_first_login') ?? true;
+          
+          if (isFirstLogin) {
+            FoxieFeedbackService().welcomeRookie();
+            await prefs.setBool('is_first_login', false);
+          } else {
+            FoxieFeedbackService().welcomeChamp();
+          }
+          
+          // Wait a brief moment for the reaction to be seen before navigating
+          await Future.delayed(const Duration(milliseconds: 1500));
+        }
+
         if (userRole == 'parent') {
           Navigator.pushReplacementNamed(context, ParentDashboardScreen.routeName);
         } else if (userRole == 'admin') {
@@ -89,6 +107,11 @@ class _LoginScreenState extends State<LoginScreen> {
           );
         }
       } else {
+        // Trigger Foxie Angry Reaction
+        if (_role == 'child') {
+          FoxieFeedbackService().loginFailed();
+        }
+        
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(result['message'] as String),

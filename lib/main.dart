@@ -46,6 +46,7 @@ import 'package:mutemate/services/app_preferences.dart';
 import 'package:mutemate/services/supabase_service.dart';
 import 'package:mutemate/config/supabase_config.dart';
 import 'package:mutemate/utils/route_transitions.dart';
+import 'package:mutemate/widgets/foxie_overlay.dart';
 
 
 
@@ -215,6 +216,9 @@ class MyApp extends StatelessWidget {
         return null;
       },
       routes: routes,
+      builder: (context, child) {
+        return FoxieOverlay(child: child!);
+      },
     );
   }
 }
