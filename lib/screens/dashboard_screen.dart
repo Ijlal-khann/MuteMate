@@ -21,51 +21,188 @@ import 'package:mutemate/utils/responsive_helper.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-// Custom clipper for triangle shape
-class TriangleClipper extends CustomClipper<Path> {
+// Custom painter for the winding path
+class WindingPathPainter extends CustomPainter {
   @override
-  Path getClip(Size size) {
+  void paint(Canvas canvas, Size size) {
     final path = Path();
-    final width = size.width;
-    final height = size.height;
+    path.moveTo(size.width * 0.5, size.height + 50);
+    path.quadraticBezierTo(
+      size.width * -0.1, size.height * 0.75,
+      size.width * 0.5, size.height * 0.5,
+    );
+    path.quadraticBezierTo(
+      size.width * 1.1, size.height * 0.25,
+      size.width * 0.5, -50,
+    );
+
+    // 1. Draw the main path shadow
+    final shadowPaint = Paint()
+      ..color = Colors.black.withOpacity(0.05)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 115
+      ..strokeCap = StrokeCap.round
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
+    canvas.drawPath(path, shadowPaint);
+
+    // 2. Draw the main path (Sand/Dirt texture)
+    final mainPaint = Paint()
+      ..color = const Color(0xFFF3E5AB)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 100
+      ..strokeCap = StrokeCap.round;
+    canvas.drawPath(path, mainPaint);
+
+    // 3. Draw "Stepping Stones" along the path
+    final stonePaint = Paint()
+      ..color = const Color(0xFFE6D281).withOpacity(0.6)
+      ..style = PaintingStyle.fill;
+
+    final pathMetrics = path.computeMetrics();
+    for (var metric in pathMetrics) {
+      for (double i = 0; i < metric.length; i += 60) {
+        final pos = metric.getTangentForOffset(i)!.position;
+        // Alternate stones left and right slightly
+        final offset = (i / 60) % 2 == 0 ? 15.0 : -15.0;
+        canvas.drawCircle(
+          Offset(pos.dx + offset, pos.dy), 
+          12 + (i % 8), // Randomized stone size
+          stonePaint
+        );
+      }
+    }
     
-    // Create upward pointing triangle
-    path.moveTo(width * 0.5, 0); // Top center
-    path.lineTo(width, height); // Bottom right
-    path.lineTo(0, height); // Bottom left
-    path.close();
+    // 4. Draw a dashed center line
+    final dashPaint = Paint()
+      ..color = Colors.white.withOpacity(0.4)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round;
     
-    return path;
+    for (var metric in pathMetrics) {
+      double distance = 0;
+      const double dashWidth = 15;
+      const double dashSpace = 15;
+      while (distance < metric.length) {
+        canvas.drawPath(
+          metric.extractPath(distance, distance + dashWidth),
+          dashPaint,
+        );
+        distance += dashWidth + dashSpace;
+      }
+    }
   }
 
   @override
-  bool shouldReclip(CustomClipper<Path> oldClipper) => false;
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-// Custom clipper for beveled shape
-class BeveledClipper extends CustomClipper<Path> {
-  @override
-  Path getClip(Size size) {
-    final path = Path();
-    final width = size.width;
-    final height = size.height;
-    final bevel = width * 0.15;
-    
-    path.moveTo(bevel, 0);
-    path.lineTo(width - bevel, 0);
-    path.lineTo(width, bevel);
-    path.lineTo(width, height - bevel);
-    path.lineTo(width - bevel, height);
-    path.lineTo(bevel, height);
-    path.lineTo(0, height - bevel);
-    path.lineTo(0, bevel);
-    path.close();
-    
-    return path;
-  }
+class FloatingIslandButton extends StatefulWidget {
+  final String imagePath;
+  final String title;
+  final VoidCallback onTap;
+  final int index;
+
+  const FloatingIslandButton({
+    super.key,
+    required this.imagePath,
+    required this.title,
+    required this.onTap,
+    required this.index,
+  });
 
   @override
-  bool shouldReclip(CustomClipper<Path> oldClipper) => false;
+  State<FloatingIslandButton> createState() => _FloatingIslandButtonState();
+}
+
+class _FloatingIslandButtonState extends State<FloatingIslandButton> {
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTapDown: (_) => setState(() => _isPressed = true),
+      onTapUp: (_) => setState(() => _isPressed = false),
+      onTapCancel: () => setState(() => _isPressed = false),
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _isPressed ? 0.93 : 1.0,
+        duration: const Duration(milliseconds: 120),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Island image with ground shadow
+            Stack(
+              alignment: Alignment.bottomCenter,
+              clipBehavior: Clip.none,
+              children: [
+                // Ground shadow
+                Positioned(
+                  bottom: -5,
+                  child: Container(
+                    width: 100,
+                    height: 15,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(50),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.1),
+                          blurRadius: 10,
+                          spreadRadius: 1,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                // The Island — Responsive sizing based on screen width
+                Image.asset(
+                  widget.imagePath,
+                  width: MediaQuery.of(context).size.width * 0.45, // Occupy 45% of width
+                  height: MediaQuery.of(context).size.width * 0.4,
+                  fit: BoxFit.contain,
+                  errorBuilder: (context, error, stackTrace) => 
+                    const Icon(Icons.image_not_supported, size: 80),
+                ),
+              ],
+            ),
+            const SizedBox(height: 5),
+            // Wood-grain button
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFFD7A86E), Color(0xFF8D6E63)],
+                ),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: const Color(0xFF5D4037), width: 2),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.15),
+                    blurRadius: 6,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: Text(
+                widget.title,
+                style: GoogleFonts.fredoka(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 18, // Increased font size
+                  color: Colors.white,
+                  shadows: [
+                    Shadow(color: Colors.black.withOpacity(0.3), blurRadius: 1, offset: const Offset(0, 1)),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ).animate(onPlay: (c) => c.repeat(reverse: true))
+     .moveY(begin: -6, end: 6, duration: Duration(milliseconds: 2200 + (widget.index * 400)), curve: Curves.easeInOutSine);
+  }
 }
 
 enum TileShape {
@@ -265,13 +402,8 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
 
     // Helper widget for the welcome section
     Widget welcome() {
-      final isMobile = ResponsiveHelper.isMobile(context);
       return Padding(
-        padding: EdgeInsets.only(
-          top: 40, // Push down to show background panda
-          left: ResponsiveHelper.responsivePadding(context).left,
-          right: ResponsiveHelper.responsivePadding(context).right,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
         child: Row(
           children: <Widget>[
             Expanded(
@@ -279,52 +411,33 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    _userName != null ? 'Welcome, $_userName' : 'Welcome, Member',
+                    _userName != null ? 'Welcome, $_userName' : 'Welcome, Joseph',
                     style: GoogleFonts.fredoka(
                       fontWeight: FontWeight.w800,
-                      fontSize: ResponsiveHelper.responsiveFontSize(
-                        context,
-                        mobile: 26,
-                        tablet: 30,
-                        desktop: 34,
-                      ),
-                      color: const Color(0xFF2C1810), // Darker brown for better contrast with background
-                      shadows: [
-                        Shadow(
-                          color: Colors.white.withOpacity(0.8),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
+                      fontSize: 28,
+                      color: const Color(0xFF4E342E), // Warm deep brown
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     widget.role == 'parent' ? 'Manage and track progress' : 'Ready to learn today?',
-                    style: GoogleFonts.nunito(
+                    style: GoogleFonts.quicksand(
                       fontWeight: FontWeight.w700,
                       fontSize: 16,
-                      color: const Color(0xFF5D4E37), // Brown color
-                      shadows: [
-                        Shadow(
-                          color: Colors.white.withOpacity(0.8),
-                          blurRadius: 6,
-                          offset: const Offset(0, 1),
-                        ),
-                      ],
+                      color: const Color(0xFF6D4C41), // Darker brown for contrast
                     ),
                   ),
                 ],
               ),
             ),
-            // Show character avatar if selected, otherwise show Fluttermoji
+            // Optimized ProfileAvatar (Fixed internally in avatar_renderer.dart)
             ProfileAvatar(
               avatarIcon: _userAvatar?.avatarDetails?.avatarIcon ?? 'avatar_hero',
               skinTone: _userAvatar?.skinTone ?? 1,
               equippedItems: _equippedItems,
               fluttermojiData: _userAvatar?.fluttermojiData,
               characterImagePath: _selectedCharacter?.characterDetails?.assetPath,
-              size: 120, // Increased for better visibility
+              size: 90, // Large enough for visibility, perfectly centered internally
               onTap: () => Navigator.pushNamed(context, ShopScreen.routeName).then((_) => _loadAvatar()),
             ),
           ],
@@ -332,116 +445,6 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
       );
     }
 
-    // Helper widget for the grid tiles with vibrant colors and animations
-    Widget tile({
-      required IconData icon,
-      required String title,
-      required VoidCallback onTap,
-      required Color color,
-      required int index,
-      required TileShape shape,
-    }) {
-      final isMobile = ResponsiveHelper.isMobile(context);
-      final iconSize = ResponsiveHelper.responsiveIconSize(
-        context,
-        mobile: 56,
-        tablet: 64,
-        desktop: 72,
-      );
-      final containerSize = ResponsiveHelper.responsiveIconSize(
-        context,
-        mobile: 80,
-        tablet: 88,
-        desktop: 96,
-      );
-      
-      Widget tileContent = Container(
-        color: color,
-        child: Padding(
-          padding: EdgeInsets.only(
-            top: shape == TileShape.triangle ? 20.0 : 0.0, // Push content down for triangle
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: <Widget>[
-              Container(
-                height: containerSize,
-                width: containerSize,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: color.withOpacity(0.3),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Icon(icon, size: iconSize, color: color),
-              ),
-              SizedBox(height: ResponsiveHelper.responsiveSpacing(context, mobile: 12, tablet: 14, desktop: 16)),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.fredoka(
-                  fontWeight: FontWeight.w600,
-                  fontSize: ResponsiveHelper.responsiveFontSize(
-                    context,
-                    mobile: 16,
-                    tablet: 18,
-                    desktop: 20,
-                  ),
-                  color: Colors.black87,
-                  letterSpacing: 0.3,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-
-      // Apply shape-specific styling
-      Widget shapedTile;
-      switch (shape) {
-        case TileShape.squircle:
-          // Smooth rounded rectangle
-          shapedTile = ClipRRect(
-            borderRadius: BorderRadius.circular(32),
-            child: tileContent,
-          );
-          break;
-        case TileShape.triangle:
-          // Triangle shape
-          shapedTile = ClipPath(
-            clipper: TriangleClipper(),
-            child: tileContent,
-          );
-          break;
-        case TileShape.circle:
-          // Perfect circle
-          shapedTile = ClipOval(
-            child: tileContent,
-          );
-          break;
-        case TileShape.beveled:
-          // Beveled corners
-          shapedTile = ClipPath(
-            clipper: BeveledClipper(),
-            child: tileContent,
-          );
-          break;
-      }
-      
-      return Hero(
-        tag: 'dashboard_tile_$title',
-        child: GestureDetector(
-          onTap: onTap,
-          child: shapedTile.animate().fadeIn(duration: 400.ms, delay: (index * 100).ms)
-            .scale(begin: const Offset(0.8, 0.8), duration: 400.ms),
-        ),
-      );
-    }
 
     return Scaffold(
       key: _scaffoldKey, // Assign the key to the Scaffold
@@ -645,173 +648,129 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
           ],
         ),
       ),
-      body: Stack(
-        children: <Widget>[
-          // Background image for child dashboard
-          if (widget.role == 'child')
-            Positioned.fill(
-              child: Image.asset(
-                'assets/app_dashboard_child.png',
-                fit: BoxFit.cover,
-              ),
-            ),
-          // Decorative circles in the background (more vibrant for kids)
-          if (widget.role == 'child' && false) ...[
-            Positioned(
-              top: -70,
-              right: -50,
-              child: Container(
-                height: 180,
-                width: 180,
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    colors: [
-                      const Color(0xFFFF6B6B).withOpacity(0.2),
-                      const Color(0xFFFF6B6B).withOpacity(0.0),
-                    ],
-                  ),
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ).animate().fadeIn(duration: 800.ms).scale(begin: const Offset(0.8, 0.8)),
-            Positioned(
-              bottom: -90,
-              left: -70,
-              child: Container(
-                height: 220,
-                width: 220,
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    colors: [
-                      const Color(0xFF42A5F5).withOpacity(0.2),
-                      const Color(0xFF42A5F5).withOpacity(0.0),
-                    ],
-                  ),
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ).animate().fadeIn(duration: 800.ms, delay: 200.ms).scale(begin: const Offset(0.8, 0.8)),
-            Positioned(
-              bottom: -40,
-              right: -30,
-              child: Container(
-                height: 140,
-                width: 140,
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    colors: [
-                      const Color(0xFFFF9800).withOpacity(0.2),
-                      const Color(0xFFFF9800).withOpacity(0.0),
-                    ],
-                  ),
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ).animate().fadeIn(duration: 800.ms, delay: 400.ms).scale(begin: const Offset(0.8, 0.8)),
-          ] else ...[
-            Positioned(
-              top: -70,
-              right: -50,
-              child: Container(
-                height: 180,
-                width: 180,
-                decoration: BoxDecoration(color: colors.secondary.withOpacity(0.35), shape: BoxShape.circle),
-              ),
-            ),
-            Positioned(
-              bottom: -90,
-              left: -70,
-              child: Container(
-                height: 220,
-                width: 220,
-                decoration: BoxDecoration(color: colors.primary.withOpacity(0.25), shape: BoxShape.circle),
-              ),
-            ),
-            Positioned(
-              bottom: -40,
-              right: -30,
-              child: Container(
-                height: 140,
-                width: 140,
-                decoration: BoxDecoration(color: const Color(0xFF64B5F6).withOpacity(0.28), shape: BoxShape.circle),
-              ),
-            ),
-          ],
-          SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                welcome(),
-                const SizedBox(height: 16),
-                Expanded(
-                  child: Padding(
-                    padding: ResponsiveHelper.responsivePadding(context),
-                    child: GridView.count(
-                      crossAxisCount: ResponsiveHelper.responsiveGridCount(
-                        context,
-                        mobile: 2,
-                        tablet: 3,
-                        desktop: 4,
-                      ),
-                      mainAxisSpacing: ResponsiveHelper.responsiveSpacing(
-                        context,
-                        mobile: 12,
-                        tablet: 16,
-                        desktop: 20,
-                      ),
-                      crossAxisSpacing: ResponsiveHelper.responsiveSpacing(
-                        context,
-                        mobile: 12,
-                        tablet: 16,
-                        desktop: 20,
-                      ),
-                      childAspectRatio: 1,
-                      children: <Widget>[
-                        // Tile 1: 3D Lectures (Squircle shape)
-                        tile(
-                          icon: Icons.menu_book_rounded,
-                          title: '3D Lectures',
-                          color: tileColors[0],
-                          index: 0,
-                          shape: TileShape.squircle,
-                          onTap: () => Navigator.pushNamed(context, FeatureLectureScreen.routeName),
-                        ),
-                        // Tile 2: Instructor (Triangle shape)
-                        tile(
-                          icon: Icons.accessibility_new_rounded,
-                          title: 'Instructor',
-                          color: tileColors[1],
-                          index: 1,
-                          shape: TileShape.triangle,
-                          onTap: () => Navigator.pushNamed(context, SignPracticeScreen.routeName),
-                        ),
-                        // Tile 3: Games (Circle shape)
-                        tile(
-                          icon: Icons.videogame_asset_rounded,
-                          title: 'Games',
-                          color: tileColors[2],
-                          index: 2,
-                          shape: TileShape.circle,
-                          onTap: () => Navigator.pushNamed(context, FeatureGamesScreen.routeName),
-                        ),
-                        // Tile 4: Shop (Beveled shape)
-                        tile(
-                          icon: Icons.store_rounded,
-                          title: 'Shop',
-                          color: tileColors[3],
-                          index: 3,
-                          shape: TileShape.beveled,
-                          onTap: () => Navigator.pushNamed(context, ShopScreen.routeName)
-                              .then((_) => _loadAvatar()), // Reload avatar when returning
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+      body: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: widget.role == 'child'
+                ? [const Color(0xFFFFFDD0), const Color(0xFFF5FFFA)] // Light Cream to Soft Mint
+                : [const Color(0xFFF0F4F8), const Color(0xFFD9E2EC)],
           ),
-        ],
+        ),
+        child: Stack(
+          children: <Widget>[
+            // 1. Winding Path Background
+            if (widget.role == 'child')
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: WindingPathPainter(),
+                ),
+              ),
+            
+            // 2. Floating Decorations (Bubbles/Stars/Leaves)
+            if (widget.role == 'child') ...[
+              Positioned(
+                top: 120, left: 30,
+                child: Icon(Icons.blur_on, color: Colors.blue.withOpacity(0.15), size: 35).animate(onPlay: (c) => c.repeat(reverse: true)).moveY(begin: 0, end: -20, duration: 3.seconds),
+              ),
+              Positioned(
+                top: 220, right: 30,
+                child: Icon(Icons.star_rounded, color: Colors.amber.withOpacity(0.25), size: 24).animate(onPlay: (c) => c.repeat(reverse: true)).moveY(begin: 0, end: 15, duration: 4.seconds),
+              ),
+              Positioned(
+                bottom: 250, left: 60,
+                child: Icon(Icons.bubble_chart, color: Colors.pink.withOpacity(0.15), size: 40).animate(onPlay: (c) => c.repeat(reverse: true)).moveY(begin: 0, end: -25, duration: 5.seconds),
+              ),
+              Positioned(
+                top: 350, left: 15,
+                child: Icon(Icons.eco_rounded, color: Colors.green.withOpacity(0.2), size: 28).animate(onPlay: (c) => c.repeat(reverse: true)).moveY(begin: -10, end: 10, duration: 3500.ms),
+              ),
+              Positioned(
+                bottom: 180, right: 25,
+                child: Icon(Icons.auto_awesome, color: Colors.amber.withOpacity(0.3), size: 22).animate(onPlay: (c) => c.repeat(reverse: true)).moveY(begin: 0, end: -15, duration: 4500.ms).scale(begin: const Offset(0.8, 0.8), end: const Offset(1.2, 1.2)),
+              ),
+              Positioned(
+                top: 450, right: 10,
+                child: Icon(Icons.cloud_rounded, color: Colors.white.withOpacity(0.5), size: 60).animate(onPlay: (c) => c.repeat(reverse: true)).moveX(begin: 0, end: 30, duration: 10.seconds),
+              ),
+              Positioned(
+                bottom: 50, left: 20,
+                child: Icon(Icons.cloud_rounded, color: Colors.white.withOpacity(0.4), size: 80).animate(onPlay: (c) => c.repeat(reverse: true)).moveX(begin: 0, end: -40, duration: 12.seconds),
+              ),
+            ],
+
+            // 3. Main Content
+            SafeArea(
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    welcome(),
+                    const SizedBox(height: 10),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: widget.role == 'child'
+                      ? Column(
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                              children: [
+                                FloatingIslandButton(
+                                  imagePath: 'assets/dashboard/lectures_island.png',
+                                  title: 'Study Time',
+                                  index: 0,
+                                  onTap: () => Navigator.pushNamed(context, FeatureLectureScreen.routeName),
+                                ),
+                                FloatingIslandButton(
+                                  imagePath: 'assets/dashboard/instructor_island.png',
+                                  title: 'Magic Signs',
+                                  index: 1,
+                                  onTap: () => Navigator.pushNamed(context, SignPracticeScreen.routeName),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 30),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                              children: [
+                                FloatingIslandButton(
+                                  imagePath: 'assets/dashboard/games_volcano.png',
+                                  title: 'Fun Games',
+                                  index: 2,
+                                  onTap: () => Navigator.pushNamed(context, FeatureGamesScreen.routeName),
+                                ),
+                                FloatingIslandButton(
+                                  imagePath: 'assets/dashboard/shop_cart.png',
+                                  title: 'Gift Shop',
+                                  index: 3,
+                                  onTap: () => Navigator.pushNamed(context, ShopScreen.routeName).then((_) => _loadAvatar()),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 60), 
+                          ],
+                        )
+                      : GridView.count(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          crossAxisCount: 2,
+                          mainAxisSpacing: 16,
+                          crossAxisSpacing: 16,
+                          children: [
+                             // Admin tiles would go here
+                          ],
+                        ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // 4. Footer Mascots removed as requested/Foxie is now in the menu
+          ],
+        ),
       ),
     );
   }

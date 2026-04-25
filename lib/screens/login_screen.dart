@@ -20,12 +20,11 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  static const Color _navyLight = Color(0xFFEFF6FF);
-
-  // Role-based accent colors
-  static const Color _childColor  = Color(0xFFFF6B6B);
-  static const Color _parentColor = Color(0xFF42A5F5);
-  static const Color _adminColor  = Color(0xFF009688);
+  // Role-based colors
+  static const Color _childPrimary = Color(0xFFFF6B6B);
+  static const Color _childSecondary = Color(0xFFFF8E8E);
+  static const Color _parentPrimary = Color(0xFF4A90E2);
+  static const Color _parentSecondary = Color(0xFF357ABD);
 
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   final TextEditingController _emailController = TextEditingController();
@@ -34,9 +33,19 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _obscure = true;
   String _role = 'child';
 
-  Color get _roleColor => _role == 'parent'
-      ? _parentColor
-      : (_role == 'admin' ? _adminColor : _childColor);
+  LinearGradient get _roleGradient => _role == 'parent'
+      ? const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [_parentPrimary, _parentSecondary],
+        )
+      : const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [_childPrimary, _childSecondary],
+        );
+
+  Color get _accentColor => _role == 'parent' ? _parentPrimary : _childPrimary;
 
   @override
   void dispose() {
@@ -49,7 +58,6 @@ class _LoginScreenState extends State<LoginScreen> {
   void _submit() async {
     if (!_formKey.currentState!.validate()) return;
 
-    if (!mounted) return;
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -85,6 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
           SnackBar(
             content: Text(result['message'] as String),
             backgroundColor: Colors.red,
+            behavior: SnackBarBehavior.floating,
           ),
         );
       }
@@ -93,393 +102,303 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final bool isAdmin = _role == 'admin';
     final bool isKid = _role == 'child';
-    final Color roleColor = _roleColor;
-
-    final String subtitleText = isAdmin
-        ? 'Administrator Access'
-        : (_role == 'parent'
-            ? 'Track and manage your child\'s progress'
-            : 'Learn sign language the fun way!');
+    final String subtitleText = isKid
+        ? 'Learn sign language the fun way!'
+        : 'Track and manage your child\'s progress';
 
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        bottom: false,
-        child: SingleChildScrollView(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: ResponsiveHelper.isMobile(context)
-                    ? double.infinity
-                    : ResponsiveHelper.isTablet(context)
-                        ? 500
-                        : 600,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Role-colored header
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 300),
-                    width: double.infinity,
-                    padding: const EdgeInsets.fromLTRB(24, 40, 24, 32),
-                    decoration: BoxDecoration(
-                      color: roleColor,
-                      borderRadius: const BorderRadius.only(
-                        bottomLeft: Radius.circular(32),
-                        bottomRight: Radius.circular(32),
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                          Container(
-                            width: 80,
-                            height: 80,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.2),
-                                  blurRadius: 16,
-                                  spreadRadius: 2,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: ClipOval(
-                              child: Image.asset(
-                                'assets/logo.png',
-                                fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Icon(
-                                  isAdmin
-                                      ? Icons.admin_panel_settings_rounded
-                                      : (_role == 'parent'
-                                          ? Icons.family_restroom
-                                          : Icons.handshake_rounded),
-                                  size: 42,
-                                  color: roleColor,
-                                ),
-                              ),
-                            ),
-                          )
-                            .animate()
-                            .scale(
-                              begin: const Offset(0.6, 0.6),
-                              end: const Offset(1, 1),
-                              duration: isKid ? 600.ms : 400.ms,
-                              curve: isKid ? Curves.elasticOut : Curves.easeOut,
-                            )
-                            .fadeIn(duration: 400.ms),
-                        const SizedBox(height: 14),
-                        Text(
-                          'MuteMate',
-                          style: GoogleFonts.nunito(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 26,
-                            letterSpacing: 0.5,
-                          ),
-                        )
-                            .animate()
-                            .fadeIn(duration: 400.ms, delay: 150.ms)
-                            .slideY(begin: -0.1, end: 0, delay: 150.ms),
-                        const SizedBox(height: 4),
-                        Text(
-                          subtitleText,
-                          style: GoogleFonts.nunito(
-                            color: Colors.white.withValues(alpha: 0.85),
-                            fontSize: 14,
-                          ),
-                          textAlign: TextAlign.center,
-                        )
-                            .animate()
-                            .fadeIn(duration: 400.ms, delay: 200.ms),
-                      ],
-                    ),
-                  ).animate().fadeIn(duration: 400.ms).slideY(begin: -0.05, end: 0),
-
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Role selector
-                        Container(
-                          padding: const EdgeInsets.all(4),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF1F5F9),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Row(
-                            children: [
-                              _buildRoleTab('Kid', 'child', Icons.child_care, _childColor, 0),
-                              _buildRoleTab('Parent', 'parent', Icons.family_restroom, _parentColor, 1),
-                              _buildRoleTab('Admin', 'admin', Icons.admin_panel_settings, _adminColor, 2),
-                            ],
-                          ),
-                        )
-                            .animate()
-                            .fadeIn(duration: 400.ms, delay: 200.ms)
-                            .slideY(begin: 0.1, end: 0, delay: 200.ms),
-                        const SizedBox(height: 24),
-
-                        // Form card
-                        Container(
-                          padding: const EdgeInsets.all(24),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: const Color(0xFFE2E8F0)),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.05),
-                                blurRadius: 20,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: Form(
-                            key: _formKey,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                if (_role == 'child')
-                                  _buildField(
-                                    controller: _usernameController,
-                                    label: 'Username',
-                                    icon: Icons.alternate_email,
-                                    accentColor: roleColor,
-                                    keyboardType: TextInputType.text,
-                                    validator: (v) {
-                                      if (v == null || v.trim().isEmpty) return 'Username is required';
-                                      if (v.trim().length < 3) return 'At least 3 characters';
-                                      return null;
-                                    },
-                                  )
-                                else
-                                  _buildField(
-                                    controller: _emailController,
-                                    label: 'Email',
-                                    icon: Icons.email_outlined,
-                                    accentColor: roleColor,
-                                    keyboardType: TextInputType.emailAddress,
-                                    validator: (v) {
-                                      if (v == null || v.trim().isEmpty) return 'Email is required';
-                                      if (!RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$')
-                                          .hasMatch(v.trim())) return 'Enter a valid email';
-                                      return null;
-                                    },
-                                  ),
-                                const SizedBox(height: 16),
-                                _buildField(
-                                  controller: _passwordController,
-                                  label: 'Password',
-                                  icon: Icons.lock_outline,
-                                  accentColor: roleColor,
-                                  obscureText: _obscure,
-                                  validator: (v) {
-                                    if (v == null || v.isEmpty) return 'Password is required';
-                                    return null;
-                                  },
-                                  suffixIcon: IconButton(
-                                    onPressed: () => setState(() => _obscure = !_obscure),
-                                    icon: Icon(
-                                      _obscure
-                                          ? Icons.visibility_off_outlined
-                                          : Icons.visibility_outlined,
-                                      color: Colors.grey[500],
-                                      size: 20,
-                                    ),
-                                  ),
-                                ),
-                                if (!isAdmin) ...[
-                                  const SizedBox(height: 4),
-                                  Align(
-                                    alignment: Alignment.centerRight,
-                                    child: TextButton(
-                                      onPressed: () => Navigator.pushNamed(
-                                          context, ForgotPasswordScreen.routeName),
-                                      style: TextButton.styleFrom(
-                                        foregroundColor: roleColor,
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 8, vertical: 4),
-                                      ),
-                                      child: Text(
-                                        'Forgot password?',
-                                        style: GoogleFonts.nunito(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                                const SizedBox(height: 16),
-                                AnimatedButton(
-                                  isPlayful: isKid,
-                                  onPressed: _submit,
-                                  backgroundColor: roleColor,
-                                  foregroundColor: Colors.white,
-                                  borderRadius: BorderRadius.circular(12),
-                                  padding: const EdgeInsets.symmetric(
-                                      vertical: 14, horizontal: 24),
-                                  child: Text(
-                                    'Sign in',
-                                    style: GoogleFonts.nunito(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        )
-                            .animate()
-                            .fadeIn(duration: 400.ms, delay: 350.ms)
-                            .slideY(begin: 0.1, end: 0, delay: 350.ms),
-
-                        if (!isAdmin) ...[
-                          const SizedBox(height: 20),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                _role == 'child' ? 'New here? ' : 'No account? ',
-                                style: GoogleFonts.nunito(
-                                  color: const Color(0xFF64748B),
-                                  fontSize: 14,
-                                ),
-                              ),
-                              TextButton(
-                                onPressed: () => Navigator.pushNamed(
-                                    context, SignUpScreen.routeName,
-                                    arguments: _role),
-                                style: TextButton.styleFrom(
-                                  foregroundColor: roleColor,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 4),
-                                ),
-                                child: Text(
-                                  _role == 'child' ? 'Create an account' : 'Sign up',
-                                  style: GoogleFonts.nunito(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ).animate().fadeIn(duration: 400.ms, delay: 500.ms),
-                        ],
-                        SizedBox(height: MediaQuery.of(context).padding.bottom + 24),
-                      ],
-                    ),
-                  ),
-                ],
+      backgroundColor: const Color(0xFFF8FAFC),
+      body: Stack(
+        children: [
+          // Background Pattern
+          Positioned.fill(
+            child: Opacity(
+              opacity: 0.03,
+              child: Image.asset(
+                'assets/dashboard/lectures_island.png', 
+                repeat: ImageRepeat.repeat,
+                scale: 2,
               ),
             ),
           ),
-        ),
+          
+          SafeArea(
+            child: SingleChildScrollView(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 450),
+                  child: Column(
+                    children: [
+                      _buildHeader(subtitleText),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                        child: Column(
+                          children: [
+                            _buildRoleSelector(),
+                            const SizedBox(height: 24),
+                            _buildLoginForm(isKid),
+                            const SizedBox(height: 24),
+                            _buildFooter(),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildRoleTab(String label, String roleValue, IconData icon, Color tabColor, int idx) {
-    final bool isSelected = _role == roleValue;
+  Widget _buildHeader(String subtitle) {
+    return Container(
+      width: double.infinity,
+      height: 260,
+      decoration: BoxDecoration(
+        gradient: _roleGradient,
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(40)),
+        boxShadow: [
+          BoxShadow(
+            color: _accentColor.withOpacity(0.3),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          // Mascots peeking
+          Positioned(
+            left: -10,
+            bottom: -20,
+            child: Image.asset(
+              'assets/dashboard/fox_mascot.png',
+              height: 120,
+            ).animate().slideX(begin: -1, end: 0, duration: 800.ms, curve: Curves.elasticOut),
+          ),
+          Positioned(
+            right: -10,
+            bottom: -15,
+            child: Image.asset(
+              'assets/dashboard/robot_mascot.png',
+              height: 110,
+            ).animate().slideX(begin: 1, end: 0, duration: 800.ms, curve: Curves.elasticOut, delay: 200.ms),
+          ),
+          
+          Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                // Logo
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20, offset: const Offset(0, 8)),
+                    ],
+                  ),
+                  child: ClipOval(
+                    child: Image.asset('assets/logo.png', width: 90, height: 90),
+                  ),
+                ).animate(onPlay: (c) => c.repeat()).shimmer(duration: 3.seconds, color: Colors.white54),
+                
+                const SizedBox(height: 16),
+                Text(
+                  'MuteMate',
+                  style: GoogleFonts.fredoka(
+                    color: Colors.white,
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: GoogleFonts.nunito(
+                    color: Colors.white.withOpacity(0.9),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRoleSelector() {
+    return Container(
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4)),
+        ],
+      ),
+      child: Row(
+        children: [
+          _buildRoleTab('Kid', 'child', Icons.face_retouching_natural_rounded),
+          _buildRoleTab('Parent', 'parent', Icons.supervisor_account_rounded),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRoleTab(String label, String value, IconData icon) {
+    final bool isSelected = _role == value;
     return Expanded(
       child: GestureDetector(
-        onTap: () => setState(() => _role = roleValue),
+        onTap: () => setState(() => _role = value),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 250),
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-          margin: const EdgeInsets.all(2),
+          duration: const Duration(milliseconds: 300),
+          padding: const EdgeInsets.symmetric(vertical: 12),
           decoration: BoxDecoration(
-            color: isSelected ? tabColor : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: tabColor.withValues(alpha: 0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : null,
+            gradient: isSelected ? _roleGradient : null,
+            borderRadius: BorderRadius.circular(16),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                icon,
-                size: 20,
-                color: isSelected ? Colors.white : const Color(0xFF94A3B8),
-              ),
-              const SizedBox(height: 4),
+              Icon(icon, color: isSelected ? Colors.white : Colors.grey, size: 20),
+              const SizedBox(width: 8),
               Text(
                 label,
-                style: GoogleFonts.nunito(
-                  fontSize: 12,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                  color: isSelected ? Colors.white : const Color(0xFF94A3B8),
+                style: GoogleFonts.fredoka(
+                  color: isSelected ? Colors.white : Colors.grey,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
             ],
           ),
         ),
       ),
-    ).animate().fadeIn(duration: 300.ms, delay: (idx * 50).ms);
+    );
+  }
+
+  Widget _buildLoginForm(bool isKid) {
+    return Container(
+      padding: const EdgeInsets.all(28),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(30),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 30, offset: const Offset(0, 10)),
+        ],
+      ),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          children: [
+            if (isKid)
+              _buildField(
+                controller: _usernameController,
+                label: 'Username',
+                icon: Icons.alternate_email_rounded,
+                validator: (v) => (v?.isEmpty ?? true) ? 'Need a username!' : null,
+              )
+            else
+              _buildField(
+                controller: _emailController,
+                label: 'Email Address',
+                icon: Icons.email_rounded,
+                keyboardType: TextInputType.emailAddress,
+                validator: (v) => (v?.isEmpty ?? true) ? 'Email is required' : null,
+              ),
+            const SizedBox(height: 20),
+            _buildField(
+              controller: _passwordController,
+              label: 'Password',
+              icon: Icons.lock_rounded,
+              obscureText: _obscure,
+              suffixIcon: IconButton(
+                icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility, color: Colors.grey),
+                onPressed: () => setState(() => _obscure = !_obscure),
+              ),
+              validator: (v) => (v?.isEmpty ?? true) ? 'Password is required' : null,
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => Navigator.pushNamed(context, ForgotPasswordScreen.routeName),
+                child: Text('Forgot Password?', style: GoogleFonts.nunito(color: _accentColor, fontWeight: FontWeight.bold)),
+              ),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: AnimatedButton(
+                isPlayful: isKid,
+                onPressed: _submit,
+                backgroundColor: _accentColor,
+                foregroundColor: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text('Sign In', style: GoogleFonts.fredoka(fontSize: 18, fontWeight: FontWeight.bold)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ).animate().fadeIn(duration: 500.ms, delay: 200.ms).slideY(begin: 0.1, end: 0);
   }
 
   Widget _buildField({
     required TextEditingController controller,
     required String label,
     required IconData icon,
-    required Color accentColor,
     bool obscureText = false,
     Widget? suffixIcon,
-    String? Function(String?)? validator,
     TextInputType? keyboardType,
+    String? Function(String?)? validator,
   }) {
-    final Color fillColor = Color.lerp(accentColor, Colors.white, 0.93) ?? const Color(0xFFEFF6FF);
     return TextFormField(
       controller: controller,
       obscureText: obscureText,
       validator: validator,
       keyboardType: keyboardType,
-      textInputAction: TextInputAction.next,
-      style: GoogleFonts.nunito(fontSize: 15, color: const Color(0xFF1E293B)),
+      style: GoogleFonts.nunito(fontWeight: FontWeight.bold, color: Colors.blueGrey.shade800),
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: GoogleFonts.nunito(color: const Color(0xFF94A3B8), fontSize: 14),
-        prefixIcon: Icon(icon, color: accentColor, size: 20),
+        labelStyle: GoogleFonts.nunito(color: Colors.grey.shade500, fontWeight: FontWeight.w600),
+        prefixIcon: Icon(icon, color: _accentColor.withOpacity(0.7)),
         suffixIcon: suffixIcon,
         filled: true,
-        fillColor: fillColor,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: accentColor, width: 2),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.red, width: 1.5),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.red, width: 2),
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        fillColor: Colors.grey.shade50,
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: Colors.grey.shade100)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: _accentColor, width: 2)),
+        contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
       ),
     );
+  }
+
+  Widget _buildFooter() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          _role == 'child' ? "New explorer? " : "Don't have an account? ",
+          style: GoogleFonts.nunito(color: Colors.blueGrey, fontWeight: FontWeight.w500),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pushNamed(context, SignUpScreen.routeName, arguments: _role),
+          child: Text(
+            'Create One',
+            style: GoogleFonts.fredoka(color: _accentColor, fontWeight: FontWeight.bold),
+          ),
+        ),
+      ],
+    ).animate().fadeIn(duration: 500.ms, delay: 600.ms);
   }
 }

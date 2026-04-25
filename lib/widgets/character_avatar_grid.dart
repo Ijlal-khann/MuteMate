@@ -4,10 +4,11 @@ import 'package:mutemate/models/avatar_models.dart';
 import 'package:mutemate/services/avatar_service.dart';
 import 'package:mutemate/services/supabase_service.dart';
 import 'package:mutemate/services/reward_service.dart';
+import 'package:mutemate/utils/responsive_helper.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 
-/// Grid widget to display character avatars for purchase
 class CharacterAvatarGrid extends StatefulWidget {
-  final String currencyType; // 'points' or 'gems'
+  final String currencyType; 
   final VoidCallback? onPurchaseComplete;
 
   const CharacterAvatarGrid({
@@ -66,31 +67,10 @@ class _CharacterAvatarGridState extends State<CharacterAvatarGrid> {
 
   Future<void> _purchaseCharacter(CharacterAvatarModel character) async {
     final user = SupabaseService.currentUser;
-    if (user == null) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Please sign in to purchase characters'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-      return;
-    }
+    if (user == null) return;
 
-    // Check balance
     final rewards = await RewardService.getUserRewards(user.id);
-    if (rewards == null) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Unable to check balance'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-      return;
-    }
+    if (rewards == null) return;
 
     final hasEnough = widget.currencyType == 'points'
         ? rewards.totalPoints >= character.priceCoins
@@ -100,32 +80,36 @@ class _CharacterAvatarGridState extends State<CharacterAvatarGrid> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-              'Not enough ${widget.currencyType == 'points' ? 'points' : 'gems'}',
-            ),
+            content: Text('Not enough ${widget.currencyType == 'points' ? 'points' : 'gems'} 😢'),
             backgroundColor: Colors.orange,
+            behavior: SnackBarBehavior.floating,
           ),
         );
       }
       return;
     }
 
-    // Show confirmation dialog
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Purchase ${character.name}?'),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text('Unlock ${character.name}?', style: GoogleFonts.fredoka(fontWeight: FontWeight.bold)),
         content: Text(
           'This will cost ${character.price} ${widget.currencyType == 'points' ? 'points' : 'gems'}.',
+          style: GoogleFonts.nunito(),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text('Not yet', style: GoogleFonts.nunito(color: Colors.grey)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Purchase'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.green,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            child: Text('Unlock!', style: GoogleFonts.nunito(color: Colors.white, fontWeight: FontWeight.bold)),
           ),
         ],
       ),
@@ -133,52 +117,22 @@ class _CharacterAvatarGridState extends State<CharacterAvatarGrid> {
 
     if (confirmed != true) return;
 
-    // Show loading
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Row(
-            children: [
-              SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-              SizedBox(width: 16),
-              Text('Purchasing...'),
-            ],
-          ),
-          duration: Duration(seconds: 30),
-        ),
-      );
-    }
-
-    // Purchase character
     final success = await AvatarService.purchaseCharacter(
       userId: user.id,
       characterId: character.id,
     );
 
     if (mounted) {
-      ScaffoldMessenger.of(context).removeCurrentSnackBar();
-
       if (success) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('${character.name} purchased successfully! 🎉'),
+            content: Text('${character.name} unlocked! 🎉'),
             backgroundColor: Colors.green,
+            behavior: SnackBarBehavior.floating,
           ),
         );
-        // Reload characters
         await _loadCharacters();
         widget.onPurchaseComplete?.call();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Purchase failed. Please try again.'),
-            backgroundColor: Colors.red,
-          ),
-        );
       }
     }
   }
@@ -192,52 +146,32 @@ class _CharacterAvatarGridState extends State<CharacterAvatarGrid> {
       characterId: character.id,
     );
 
-    if (mounted) {
-      if (success) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('${character.name} selected as avatar!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-        await _loadCharacters();
-        widget.onPurchaseComplete?.call();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Failed to select character'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
+    if (mounted && success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${character.name} is now your avatar!'),
+          backgroundColor: Colors.green,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      await _loadCharacters();
+      widget.onPurchaseComplete?.call();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_isLoading) {
-      return const Center(
-        child: CircularProgressIndicator(),
-      );
-    }
+    if (_isLoading) return const Center(child: CircularProgressIndicator());
 
     if (_errorMessage != null) {
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.error_outline, size: 48, color: Colors.grey[400]),
+            Icon(Icons.error_outline, size: 64, color: Colors.red.shade200),
             const SizedBox(height: 16),
-            Text(
-              _errorMessage!,
-              style: GoogleFonts.nunito(color: Colors.grey[600]),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 16),
-            ElevatedButton(
-              onPressed: _loadCharacters,
-              child: const Text('Retry'),
-            ),
+            Text(_errorMessage!, style: GoogleFonts.nunito(color: Colors.grey.shade600)),
+            TextButton(onPressed: _loadCharacters, child: const Text('Retry')),
           ],
         ),
       );
@@ -248,27 +182,26 @@ class _CharacterAvatarGridState extends State<CharacterAvatarGrid> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.shopping_bag_outlined, size: 48, color: Colors.grey[400]),
+            Icon(Icons.shopping_bag_outlined, size: 64, color: Colors.grey.shade300),
             const SizedBox(height: 16),
-            Text(
-              'No characters available',
-              style: GoogleFonts.nunito(
-                fontSize: 18,
-                color: Colors.grey[600],
-              ),
-            ),
+            Text('No items here yet!', style: GoogleFonts.fredoka(fontSize: 18, color: Colors.grey.shade500)),
           ],
         ),
       );
     }
 
+    // Responsive Column Count
+    final int crossAxisCount = ResponsiveHelper.isMobile(context) 
+        ? 2 
+        : ResponsiveHelper.isTablet(context) ? 3 : 4;
+
     return GridView.builder(
-      padding: const EdgeInsets.all(16),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: crossAxisCount,
         crossAxisSpacing: 16,
         mainAxisSpacing: 16,
-        childAspectRatio: 0.75,
+        childAspectRatio: 0.72,
       ),
       itemCount: _characters.length,
       itemBuilder: (context, index) {
@@ -278,13 +211,13 @@ class _CharacterAvatarGridState extends State<CharacterAvatarGrid> {
           currencyType: widget.currencyType,
           onPurchase: character.isOwned ? null : () => _purchaseCharacter(character),
           onSelect: character.isOwned ? () => _selectCharacter(character) : null,
-        );
+        ).animate().fadeIn(duration: 400.ms, delay: (index * 50).ms).scale(begin: const Offset(0.9, 0.9));
       },
     );
   }
 }
 
-class _CharacterCard extends StatelessWidget {
+class _CharacterCard extends StatefulWidget {
   final CharacterAvatarModel character;
   final String currencyType;
   final VoidCallback? onPurchase;
@@ -298,177 +231,151 @@ class _CharacterCard extends StatelessWidget {
   });
 
   @override
+  State<_CharacterCard> createState() => _CharacterCardState();
+}
+
+class _CharacterCardState extends State<_CharacterCard> {
+  bool _isHovered = false;
+
+  @override
   Widget build(BuildContext context) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Character Image
-          Expanded(
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.grey[100],
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-              ),
-              child: Stack(
-                children: [
-                  // Character Image (always in color)
-                  Center(
-                    child: Image.asset(
-                      character.assetPath,
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Icon(
-                          Icons.image_not_supported,
-                          size: 48,
-                          color: Colors.grey[400],
-                        );
-                      },
-                    ),
-                  ),
-                  // Lock overlay in bottom right for locked characters
-                  if (!character.isOwned)
-                    Positioned(
-                      bottom: 8,
-                      right: 8,
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withOpacity(0.7),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.lock,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                      ),
-                    ),
-                  // Selected indicator
-                  if (character.isSelected)
-                    Positioned(
-                      top: 8,
-                      right: 8,
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: Colors.green,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.check,
-                          color: Colors.white,
-                          size: 16,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+    final color = widget.currencyType == 'points' ? Colors.amber : Colors.blue;
+    
+    return MouseRegion(
+      onEnter: (_) => setState(() => _isHovered = true),
+      onExit: (_) => setState(() => _isHovered = false),
+      child: AnimatedScale(
+        scale: _isHovered ? 1.05 : 1.0,
+        duration: const Duration(milliseconds: 200),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: widget.character.isSelected ? Colors.green : Colors.white,
+              width: 2,
             ),
+            boxShadow: [
+              BoxShadow(
+                color: (widget.character.isSelected ? Colors.green : Colors.black).withOpacity(0.08),
+                blurRadius: 15,
+                offset: const Offset(0, 8),
+              ),
+            ],
           ),
-          // Character Info
-          Padding(
-            padding: const EdgeInsets.all(8.0),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  character.name,
-                  style: GoogleFonts.nunito(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          currencyType == 'points' ? Icons.star : Icons.diamond,
-                          size: 16,
-                          color: currencyType == 'points'
-                              ? Colors.amber
-                              : Colors.blue,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${character.price}',
-                          style: GoogleFonts.nunito(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: currencyType == 'points'
-                                ? Colors.amber[700]
-                                : Colors.blue[700],
+                // Image Section
+                Expanded(
+                  child: Stack(
+                    children: [
+                      Container(
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [color.withOpacity(0.05), Colors.white],
                           ),
                         ),
-                      ],
-                    ),
-                    if (character.isOwned)
-                      Text(
-                        character.isSelected ? 'Selected' : 'Owned',
-                        style: GoogleFonts.nunito(
-                          fontSize: 10,
-                          color: Colors.green[700],
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  child: character.isOwned
-                      ? (character.isSelected
-                          ? OutlinedButton(
-                              onPressed: null,
-                              child: Text(
-                                'Selected',
-                                style: GoogleFonts.nunito(fontSize: 12),
-                              ),
-                            )
-                          : ElevatedButton(
-                              onPressed: onSelect,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.green,
-                                padding: const EdgeInsets.symmetric(vertical: 8),
-                              ),
-                              child: Text(
-                                'Select',
-                                style: GoogleFonts.nunito(
-                                  fontSize: 12,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ))
-                      : ElevatedButton(
-                          onPressed: onPurchase,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: currencyType == 'points'
-                                ? Colors.amber[700]
-                                : Colors.blue[700],
-                            padding: const EdgeInsets.symmetric(vertical: 8),
-                          ),
-                          child: Text(
-                            'Buy',
-                            style: GoogleFonts.nunito(
-                              fontSize: 12,
-                              color: Colors.white,
+                        child: Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16.0),
+                            child: Image.asset(
+                              widget.character.assetPath,
+                              fit: BoxFit.contain,
                             ),
                           ),
                         ),
+                      ),
+                      if (!widget.character.isOwned)
+                        Positioned(
+                          top: 12,
+                          right: 12,
+                          child: Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(color: Colors.black45, shape: BoxShape.circle),
+                            child: const Icon(Icons.lock_rounded, color: Colors.white, size: 16),
+                          ),
+                        ),
+                      if (widget.character.isSelected)
+                        Positioned(
+                          top: 12,
+                          left: 12,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                            decoration: BoxDecoration(color: Colors.green, borderRadius: BorderRadius.circular(12)),
+                            child: Text('ACTIVE', style: GoogleFonts.fredoka(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                // Info Section
+                Padding(
+                  padding: const EdgeInsets.all(12.0),
+                  child: Column(
+                    children: [
+                      Text(
+                        widget.character.name,
+                        style: GoogleFonts.fredoka(fontWeight: FontWeight.bold, fontSize: 15),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 8),
+                      _buildActionButton(color),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
-        ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActionButton(Color color) {
+    if (widget.character.isSelected) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.green.shade50,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          'Selected',
+          style: GoogleFonts.nunito(color: Colors.green.shade700, fontWeight: FontWeight.bold, fontSize: 12),
+          textAlign: TextAlign.center,
+        ),
+      );
+    }
+
+    return SizedBox(
+      width: double.infinity,
+      child: ElevatedButton(
+        onPressed: widget.character.isOwned ? widget.onSelect : widget.onPurchase,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: widget.character.isOwned ? Colors.green : color,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (!widget.character.isOwned) ...[
+              Icon(widget.currencyType == 'points' ? Icons.stars_rounded : Icons.diamond_rounded, size: 16),
+              const SizedBox(width: 4),
+              Text('${widget.character.price}', style: GoogleFonts.fredoka(fontWeight: FontWeight.bold)),
+            ] else
+              Text('Select', style: GoogleFonts.fredoka(fontWeight: FontWeight.bold)),
+          ],
+        ),
       ),
     );
   }

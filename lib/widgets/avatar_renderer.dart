@@ -76,39 +76,18 @@ class ProfileAvatar extends StatelessWidget {
       onTap: onTap,
       child: Stack(
         children: [
-          // Glow effect
-          Container(
-            width: size + 8,
-            height: size + 8,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF002147).withOpacity(0.5),
-                  blurRadius: 20,
-                  spreadRadius: 3,
-                ),
-                BoxShadow(
-                  color: const Color(0xFF002147).withOpacity(0.3),
-                  blurRadius: 15,
-                  spreadRadius: 2,
-                ),
-              ],
-            ),
-          ),
-          // Circular avatar with Oxford Blue border
+          // Circular avatar with light blue border
           Container(
             width: size,
             height: size,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: const Color(0xFF002147), // Oxford Blue border
-
+              color: const Color(0xFF5C9CE6), // Kid-friendly Sky Blue
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.2),
-                  blurRadius: 12,
-                  offset: const Offset(0, 6),
+                  color: Colors.black.withOpacity(0.15),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
                 ),
               ],
             ),
@@ -120,24 +99,26 @@ class ProfileAvatar extends StatelessWidget {
                   color: Colors.white,
                 ),
                 child: ClipOval(
-                  child: characterImagePath != null
-                      ? Image.asset(
-                          characterImagePath!,
-                          width: size - 8,
-                          height: size - 8,
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) {
-                            // Fallback to Fluttermoji if character image fails to load
-                            return FluttermojiCircleAvatar(
-                              radius: (size - 8) / 2,
-                              backgroundColor: Colors.grey[100]!,
-                            );
-                          },
-                        )
-                      : FluttermojiCircleAvatar(
-                          radius: (size - 8) / 2,
-                          backgroundColor: Colors.grey[100]!,
-                        ),
+                  child: Center(
+                    child: characterImagePath != null
+                        ? Image.asset(
+                            characterImagePath!,
+                            width: size - 8,
+                            height: size - 8,
+                            fit: BoxFit.contain, // Changed from cover to contain to prevent clipping
+                            errorBuilder: (context, error, stackTrace) {
+                              // Fallback to Fluttermoji if character image fails to load
+                              return FluttermojiCircleAvatar(
+                                radius: (size - 8) / 2,
+                                backgroundColor: Colors.grey[100]!,
+                              );
+                            },
+                          )
+                        : FluttermojiCircleAvatar(
+                            radius: (size - 8) / 2,
+                            backgroundColor: Colors.grey[100]!,
+                          ),
+                  ),
                 ),
               ),
             ),

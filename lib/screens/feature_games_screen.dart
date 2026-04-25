@@ -1,134 +1,262 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:mutemate/screens/level_map_screen.dart';
 import 'package:mutemate/screens/stellar_map_screen.dart';
-import 'package:mutemate/screens/celestial_game_screen.dart';
-import 'package:mutemate/utils/responsive_helper.dart';
 
 class FeatureGamesScreen extends StatelessWidget {
   static const String routeName = '/feature-games';
   const FeatureGamesScreen({super.key});
 
-  Color get red => const Color(0xFFFF6B6B);
-  Color get pink => const Color(0xFFFF8A80);
-  Color get lightPink => const Color(0xFFFFEBEE);
-
-  Widget _gameCard({
-    required BuildContext context,
-    required IconData icon,
-    required String title,
-    required String description,
-    Color? color,
-    VoidCallback? onTap,
-  }) {
-    final Color base = color ?? red;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(24),
-      child: Ink(
-        decoration: BoxDecoration(
-          color: base,
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: <BoxShadow>[
-            BoxShadow(color: base.withOpacity(0.35), blurRadius: 16, offset: const Offset(0, 8)),
-          ],
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white),
+          onPressed: () => Navigator.pop(context),
         ),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: <Widget>[
-              Container(
-                height: 64,
-                width: 64,
-                decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                child: Icon(icon, size: 34, color: base),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
-                    const SizedBox(height: 6),
-                    Text(description, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                  ],
+        title: Text(
+          'Galaxy Arcade',
+          style: GoogleFonts.fredoka(
+            color: Colors.white,
+            fontWeight: FontWeight.w900,
+            fontSize: 24,
+          ),
+        ),
+      ),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF0A0E21), Color(0xFF1D1B44)],
+          ),
+        ),
+        child: Stack(
+          children: [
+            // 1. Star Field Background
+            const _StarField(),
+
+            // 2. Main Selection Area
+            SafeArea(
+              child: Center(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const SizedBox(height: 40),
+                      // Celestial Connection Hub
+                      _GameHub(
+                        title: 'Celestial Connection',
+                        score: '950 pts',
+                        imageAsset: 'assets/dashboard/celestial.png',
+                        mascotAsset: 'assets/dashboard/fox_mascot.png',
+                        mascotAlignment: Alignment.topRight,
+                        onTap: () => Navigator.pushNamed(context, StellarMapScreen.routeName),
+                        isLeft: true,
+                      ),
+                      
+                      const SizedBox(height: 60),
+
+                      // Sign Match Battle Hub
+                      _GameHub(
+                        title: 'Sign Match Battle',
+                        score: '1200 pts',
+                        imageAsset: 'assets/dashboard/sign_matcher.png',
+                        mascotAsset: 'assets/dashboard/robot_mascot.png',
+                        mascotAlignment: Alignment.bottomLeft,
+                        onTap: () => Navigator.pushNamed(context, LevelMapScreen.routeName),
+                        isLeft: false,
+                      ),
+                      
+                      const SizedBox(height: 60),
+                    ],
+                  ),
                 ),
               ),
-              const Icon(Icons.chevron_right, color: Colors.white),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
+}
+
+class _StarField extends StatelessWidget {
+  const _StarField();
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFFFF7F8),
-      appBar: AppBar(
-        title: const Text('Games'),
-        backgroundColor: red,
-        foregroundColor: Colors.white,
-      ),
-      body: ListView(
-        padding: ResponsiveHelper.responsivePadding(context),
-        children: <Widget>[
-          _gameCard(
-            context: context,
-            icon: Icons.auto_awesome,
-            title: 'Celestial Connection',
-            description: 'Connect with the stars and leave a trail of stardust!',
-            color: const Color(0xFFFE5F75),
-            onTap: () => Navigator.pushNamed(context, StellarMapScreen.routeName),
-          ),
-          SizedBox(height: ResponsiveHelper.responsiveSpacing(context, mobile: 10, tablet: 12, desktop: 14)),
-          _gameCard(
-            context: context,
-            icon: Icons.handshake_outlined,
-            title: 'Sign Match Battle',
-            description: 'Match signs to words.',
-            color: pink,
-            onTap: () {
-              Navigator.of(context).pushNamed(LevelMapScreen.routeName);
-            },
-          ),
-          SizedBox(height: ResponsiveHelper.responsiveSpacing(context, mobile: 10, tablet: 12, desktop: 14)),
-          _gameCard(
-            context: context,
-            icon: Icons.sports_esports_outlined,
-            title: 'Gesture Quest',
-            description: 'Complete gesture challenges.',
-            color: red,
-          ),
-          SizedBox(height: ResponsiveHelper.responsiveSpacing(context, mobile: 10, tablet: 12, desktop: 14)),
-          _gameCard(
-            context: context,
-            icon: Icons.flash_on_outlined,
-            title: 'Time Sign Hero',
-            description: 'Answer quickly and score higher!',
-            color: Colors.pinkAccent,
-          ),
-          SizedBox(height: ResponsiveHelper.responsiveSpacing(context, mobile: 16, tablet: 20, desktop: 24)),
-          // Leaderboard area
-          Container(
-            decoration: BoxDecoration(
+    return Stack(
+      children: List.generate(50, (index) {
+        final double top = (index * 137 % 800).toDouble();
+        final double left = (index * 241 % 400).toDouble();
+        final double size = (index % 3 + 1).toDouble();
+        
+        return Positioned(
+          top: top,
+          left: left,
+          child: Container(
+            width: size,
+            height: size,
+            decoration: const BoxDecoration(
               color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: lightPink, width: 2),
+              shape: BoxShape.circle,
             ),
-            padding: ResponsiveHelper.responsivePadding(context),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: const <Widget>[
-                Text('Your Best Scores', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-                SizedBox(height: 8),
-                Text('Sign Match: 950 pts | Gesture Quest: 1200 pts | Time Sign Hero: 800 pts',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
+          ).animate(onPlay: (controller) => controller.repeat(reverse: true))
+           .fadeOut(duration: (1000 + index * 100).ms),
+        );
+      }),
+    );
+  }
+}
+
+class _GameHub extends StatefulWidget {
+  final String title;
+  final String score;
+  final String imageAsset;
+  final String mascotAsset;
+  final Alignment mascotAlignment;
+  final VoidCallback onTap;
+  final bool isLeft;
+
+  const _GameHub({
+    required this.title,
+    required this.score,
+    required this.imageAsset,
+    required this.mascotAsset,
+    required this.mascotAlignment,
+    required this.onTap,
+    required this.isLeft,
+  });
+
+  @override
+  State<_GameHub> createState() => _GameHubState();
+}
+
+class _GameHubState extends State<_GameHub> {
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0, end: 1),
+      duration: const Duration(seconds: 3),
+      curve: Curves.easeInOutSine,
+      builder: (context, value, child) {
+        // Floating bobbing effect
+        final double offset = (widget.isLeft ? 1 : -1) * (15 * (1 - (2 * value).abs()));
+        return Transform.translate(
+          offset: Offset(0, offset),
+          child: child,
+        );
+      },
+      child: GestureDetector(
+        onTapDown: (_) => setState(() => _isPressed = true),
+        onTapUp: (_) => setState(() => _isPressed = false),
+        onTapCancel: () => setState(() => _isPressed = false),
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: _isPressed ? 0.92 : 1.0,
+          duration: const Duration(milliseconds: 100),
+          child: Container(
+            width: 320,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                // 3D Shadow
+                Positioned(
+                  bottom: -15,
+                  left: 20,
+                  right: 20,
+                  child: Container(
+                    height: 20,
+                    decoration: BoxDecoration(
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF1A1A2E).withOpacity(0.8),
+                          blurRadius: 25,
+                          spreadRadius: 5,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+
+                // Main Hub Content
+                Column(
+                  children: [
+                    // The Game Poster
+                    Container(
+                      height: 180,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(30),
+                        border: Border.all(color: Colors.white.withOpacity(0.2), width: 2),
+                        image: DecorationImage(
+                          image: AssetImage(widget.imageAsset),
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    // Glassmorphic Label
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: Colors.white.withOpacity(0.1), width: 1),
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            widget.title,
+                            style: GoogleFonts.fredoka(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Best Score: ${widget.score}',
+                            style: GoogleFonts.poppins(
+                              color: const Color(0xFFFFD700), // Glowing Gold
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              shadows: [
+                                Shadow(color: const Color(0xFFFFD700).withOpacity(0.5), blurRadius: 10),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+
+                // Mascot Positioning
+                Positioned(
+                  top: widget.mascotAlignment == Alignment.topRight ? -45 : null,
+                  bottom: widget.mascotAlignment == Alignment.bottomLeft ? 50 : null,
+                  right: widget.mascotAlignment == Alignment.topRight ? -30 : null,
+                  left: widget.mascotAlignment == Alignment.bottomLeft ? -40 : null,
+                  child: Image.asset(
+                    widget.mascotAsset,
+                    width: 100,
+                  ).animate(onPlay: (c) => c.repeat(reverse: true))
+                   .shimmer(duration: 3000.ms, color: Colors.white24)
+                   .slideY(begin: 0, end: 0.1, duration: 2000.ms),
+                ),
               ],
             ),
           ),
-          SizedBox(height: ResponsiveHelper.responsiveSpacing(context, mobile: 10, tablet: 12, desktop: 14)),
-        ],
+        ).animate().fadeIn(duration: 600.ms).scale(curve: Curves.easeOutBack),
       ),
     );
   }
