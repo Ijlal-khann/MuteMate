@@ -106,6 +106,173 @@
     };
     // ─── End Face API Helpers ────────────────────────────────────────────────
   </script>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       MediaPipe Tasks Vision v0.10.14 — hand landmarker overlay for
+       the Quiz screen. Same hand_landmarker.task family used by the
+       Python server, just running in-browser so the user can see the
+       21-point skeleton over their webcam preview and confirm that
+       their hand is being tracked before pressing "Evaluate".
+       ═══════════════════════════════════════════════════════════════ -->
+  <script type="module">
+    import { HandLandmarker, FilesetResolver }
+      from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
+    const _MP_WASM_URL =
+      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
+    // We serve the EXACT SAME hand_landmarker.task file the Python
+    // training pipeline uses (Sign_to_speech/mp_models/hand_landmarker.task
+    // is copied to web/mp/ at build/dev time). This guarantees the
+    // landmarks the browser produces are identical to the ones the
+    // letter/digit classifiers were trained on - no MediaPipe version
+    // drift, no subtle x/y/z skew between Python and JS runtimes.
+    const _MP_MODEL_URL = "mp/hand_landmarker.task";
+
+    const _HAND_CONNECTIONS = [
+      [0,1],[1,2],[2,3],[3,4],         // thumb
+      [0,5],[5,6],[6,7],[7,8],         // index
+      [5,9],[9,10],[10,11],[11,12],    // middle
+      [9,13],[13,14],[14,15],[15,16],  // ring
+      [13,17],[17,18],[18,19],[19,20], // pinky
+      [0,17],                          // palm bottom
+    ];
+
+    let _handLandmarker = null;
+    let _initPromise = null;
+    let _overlayRaf = null;
+    // Most recent 21x3 landmark array for the PRIMARY hand (hand 0),
+    // in SELFIE-MIRRORED space. Used by the quiz screen and getLandmarks().
+    let _lastLandmarks = null;
+    // All detected hands (up to 2), each mirrored to selfie space.
+    // Used by the instructor module for 2-handed signs.
+    // Each entry is an array of 21 [x, y, z] triples.
+    let _lastAllLandmarks = [];
+
+    // Two-hand color scheme: hand 0 = green/white, hand 1 = orange/yellow
+    const _HAND_COLORS = [
+      { point: "rgb(80, 255, 120)",  line: "rgba(255,255,255,0.90)" },
+      { point: "rgb(255, 165, 40)",  line: "rgba(0,255,255,0.85)" },
+    ];
+
+    async function _ensureLandmarker() {
+      if (_handLandmarker) return _handLandmarker;
+      if (_initPromise) return _initPromise;
+      _initPromise = (async () => {
+        const vision = await FilesetResolver.forVisionTasks(_MP_WASM_URL);
+        // numHands: 2 so the instructor module can detect both hands for
+        // two-handed signs. The quiz only reads hand 0 via getLandmarks(),
+        // so upgrading to 2 hands is backward-compatible.
+        _handLandmarker = await HandLandmarker.createFromOptions(vision, {
+          baseOptions: { modelAssetPath: _MP_MODEL_URL },
+          runningMode: "VIDEO",
+          numHands: 2,
+        });
+        console.log("[MuteMate] hand_landmarker loaded OK");
+        return _handLandmarker;
+      })();
+      return _initPromise;
+    }
+
+    /**
+     * Kicks off a requestAnimationFrame loop that runs MediaPipe on
+     * `video` and draws the 21-point skeleton onto `canvas` on top of
+     * it. Idempotent: calling it again cancels the previous loop.
+     * Returns immediately; the loop starts as soon as the landmarker
+     * finishes loading.
+     */
+    window.muteMateHandAttach = function(video, canvas) {
+      if (!video || !canvas) return;
+      // Cancel any previous loop so we don't draw on top of a stale one.
+      if (_overlayRaf) {
+        cancelAnimationFrame(_overlayRaf);
+        _overlayRaf = null;
+      }
+      _lastLandmarks = null;
+      _ensureLandmarker().then(() => {
+        const ctx = canvas.getContext("2d");
+
+        function loop() {
+          if (video.videoWidth > 0 && video.videoHeight > 0) {
+            if (canvas.width  !== video.videoWidth)  canvas.width  = video.videoWidth;
+            if (canvas.height !== video.videoHeight) canvas.height = video.videoHeight;
+            try {
+              const results = _handLandmarker.detectForVideo(
+                video, performance.now()
+              );
+              ctx.clearRect(0, 0, canvas.width, canvas.height);
+              if (results.landmarks && results.landmarks.length > 0) {
+                // Mirror x coords so stored landmarks AND drawn skeleton both
+                // match the SELFIE view. Matches collect_data.py's cv2.flip.
+                _lastAllLandmarks = results.landmarks.map((hand) =>
+                  hand.map((p) => [1 - p.x, p.y, p.z])
+                );
+                // Hand 0 is the primary hand; expose it for the quiz screen.
+                _lastLandmarks = _lastAllLandmarks[0];
+
+                // Draw skeleton for EVERY detected hand with distinct colors.
+                ctx.lineWidth = 3;
+                for (let hi = 0; hi < _lastAllLandmarks.length; hi++) {
+                  const pts = _lastAllLandmarks[hi];
+                  const colors = _HAND_COLORS[hi % _HAND_COLORS.length];
+                  ctx.strokeStyle = colors.line;
+                  for (const [a, b] of _HAND_CONNECTIONS) {
+                    ctx.beginPath();
+                    ctx.moveTo(pts[a][0] * canvas.width, pts[a][1] * canvas.height);
+                    ctx.lineTo(pts[b][0] * canvas.width, pts[b][1] * canvas.height);
+                    ctx.stroke();
+                  }
+                  ctx.fillStyle = colors.point;
+                  for (const p of pts) {
+                    ctx.beginPath();
+                    ctx.arc(p[0] * canvas.width, p[1] * canvas.height, 5, 0, Math.PI * 2);
+                    ctx.fill();
+                  }
+                }
+              } else {
+                _lastLandmarks = null;
+                _lastAllLandmarks = [];
+              }
+            } catch (e) {
+              // detectForVideo throws if timestamps aren't monotonically
+              // increasing (can happen on tab visibility changes). Ignore.
+            }
+          }
+          _overlayRaf = requestAnimationFrame(loop);
+        }
+        _overlayRaf = requestAnimationFrame(loop);
+      }).catch((e) => {
+        console.error("[MuteMate] hand overlay init failed", e);
+      });
+    };
+
+    window.muteMateHandStop = function() {
+      if (_overlayRaf) {
+        cancelAnimationFrame(_overlayRaf);
+        _overlayRaf = null;
+      }
+      _lastLandmarks = null;
+      _lastAllLandmarks = [];
+    };
+
+    /**
+     * Returns the PRIMARY hand (hand 0) as an Array of 21 [x, y, z]
+     * triples in selfie-mirrored space. Returns null when no hand is
+     * in frame. Used by the quiz screen.
+     */
+    window.muteMateHandGetLandmarks = function() {
+      return _lastLandmarks;
+    };
+
+    /**
+     * Returns ALL detected hands (up to 2) as an Array of per-hand
+     * Arrays of 21 [x, y, z] triples, all in selfie-mirrored space.
+     * Returns an empty array when no hands are in frame.
+     * Used by the instructor module for two-handed sign evaluation.
+     */
+    window.muteMateHandGetAllLandmarks = function() {
+      return _lastAllLandmarks;
+    };
+  </script>
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>

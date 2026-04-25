@@ -531,7 +531,13 @@ class RewardService {
   // ============ REWARD MANAGEMENT ============
 
   /// Get or create user rewards
-  static Future<RewardModel?> getUserRewards(String userId) async {
+  /// Fetch user rewards. Pass [createIfMissing] = false when reading
+  /// on behalf of another user (e.g. parent reading child's data)
+  /// to avoid an INSERT that would be blocked by RLS.
+  static Future<RewardModel?> getUserRewards(
+    String userId, {
+    bool createIfMissing = true,
+  }) async {
     try {
       final data = await SupabaseService.client
           .from('user_rewards')
@@ -542,6 +548,8 @@ class RewardService {
       if (data != null) {
         return RewardModel.fromJson(data);
       }
+
+      if (!createIfMissing) return null;
 
       // Get default title (Sign Rookie with 0 points)
       String? defaultTitleId;
@@ -575,7 +583,6 @@ class RewardService {
       return RewardModel.fromJson(newData);
     } catch (e) {
       print('Error getting user rewards: $e');
-      // Return a default reward model if table doesn't exist yet
       return null;
     }
   }

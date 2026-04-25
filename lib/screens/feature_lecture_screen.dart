@@ -120,7 +120,11 @@ class FeatureLectureScreen extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: _QuizButton(
               label: 'Take Alphabets Quiz',
-              onTap: () => Navigator.pushNamed(context, QuizScreen.routeName),
+              onTap: () => Navigator.pushNamed(
+                context,
+                QuizScreen.routeName,
+                arguments: const QuizArgs(mode: QuizMode.letters),
+              ),
             ).animate().fadeIn(duration: 300.ms, delay: 400.ms),
           ),
 
@@ -159,7 +163,11 @@ class FeatureLectureScreen extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: _QuizButton(
               label: 'Take Numbers Quiz',
-              onTap: () => Navigator.pushNamed(context, QuizScreen.routeName),
+              onTap: () => Navigator.pushNamed(
+                context,
+                QuizScreen.routeName,
+                arguments: const QuizArgs(mode: QuizMode.digits),
+              ),
             ).animate().fadeIn(duration: 300.ms, delay: 650.ms),
           ),
 

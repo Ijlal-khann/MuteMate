@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mutemate/screens/feature_games_screen.dart';
 import 'package:mutemate/screens/feature_lecture_screen.dart';
 import 'package:mutemate/screens/feature_translator_screen.dart';
+import 'package:mutemate/screens/sign_practice_screen.dart';
 import 'package:mutemate/screens/login_screen.dart'; // Import LoginScreen for logout
 import 'package:mutemate/screens/shop_screen.dart';
 import 'package:mutemate/screens/rewards_dashboard_screen.dart';
@@ -782,7 +783,7 @@ class _DashboardScreenState extends State<DashboardScreen> with WidgetsBindingOb
                           color: tileColors[1],
                           index: 1,
                           shape: TileShape.triangle,
-                          onTap: () => Navigator.pushNamed(context, FeatureTranslatorScreen.routeName),
+                          onTap: () => Navigator.pushNamed(context, SignPracticeScreen.routeName),
                         ),
                         // Tile 3: Games (Circle shape)
                         tile(

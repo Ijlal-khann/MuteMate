@@ -231,7 +231,7 @@ class _CelestialGameScreenState extends State<CelestialGameScreen> {
             Text(
               widget.levelId == 10 ? "🏆 MARATHON COMPLETE!" : "⭐ LEVEL ${widget.levelId} COMPLETE!",
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFF004E92)),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Color(0xFFB71C1C)),
             ),
             const SizedBox(height: 16),
             ClipRRect(
@@ -246,9 +246,9 @@ class _CelestialGameScreenState extends State<CelestialGameScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.diamond, color: Colors.blue, size: 26),
+                const Icon(Icons.diamond, color: Color(0xFFE53935), size: 26),
                 const SizedBox(width: 8),
-                Text("+$gems Gems", style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.blue)),
+                Text("+$gems Gems", style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFFE53935))),
               ],
             ).animate().fadeIn(delay: 500.ms).scale(),
             const SizedBox(height: 24),
@@ -265,8 +265,8 @@ class _CelestialGameScreenState extends State<CelestialGameScreen> {
                     );
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.amber,
-                    foregroundColor: Colors.black,
+                    backgroundColor: const Color(0xFFE53935),
+                    foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
                   ),
@@ -282,8 +282,8 @@ class _CelestialGameScreenState extends State<CelestialGameScreen> {
                   Navigator.of(navContext).pop();
                 },
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF004E92),
-                  side: const BorderSide(color: Color(0xFF004E92)),
+                  foregroundColor: const Color(0xFFB71C1C),
+                  side: const BorderSide(color: Color(0xFFB71C1C)),
                   padding: const EdgeInsets.symmetric(vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
                 ),
@@ -299,7 +299,7 @@ class _CelestialGameScreenState extends State<CelestialGameScreen> {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
-    final double orbSize = math.min(size.width * (_orbCount > 3 ? 0.22 : 0.32), 180.0);
+    final double orbSize = math.min(size.width * (_orbCount > 3 ? 0.30 : 0.38), 200.0);
     final double labelWidth = orbSize * 1.5;
 
     return Scaffold(
@@ -325,16 +325,16 @@ class _CelestialGameScreenState extends State<CelestialGameScreen> {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0xFF000428), Color(0xFF004E92)],
+              colors: [Color(0xFF7F0000), Color(0xFFD32F2F)],
             ),
           ),
           child: Stack(
             children: [
-              // Stars
+              // Stars — warm sparkles on red bg
               ..._stars.map((star) => Positioned(
                 left: star.x * size.width,
                 top: star.y * size.height,
-                child: Container(width: star.size, height: star.size, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle))
+                child: Container(width: star.size, height: star.size, decoration: BoxDecoration(color: Colors.orange.withOpacity(0.7), shape: BoxShape.circle))
                   .animate(onPlay: (c) => c.repeat(reverse: true))
                   .fadeOut(duration: 1.seconds, delay: star.delay)
                   .scale(begin: const Offset(0.5, 0.5), end: const Offset(1.2, 1.2), duration: 2.seconds),
@@ -453,12 +453,12 @@ class ConstellationOrb extends StatelessWidget {
         border: Border.all(color: orb.isIgnited ? Colors.white : (orb.isFullyMatched ? Colors.amber : Colors.white24), width: 2),
         boxShadow: [
           BoxShadow(
-            color: orb.isIgnited ? Colors.blueAccent : (orb.isFullyMatched ? Colors.amber.withOpacity(0.4) : Colors.amber.withOpacity(0.1)),
+            color: orb.isIgnited ? Colors.orangeAccent : (orb.isFullyMatched ? Colors.amber.withOpacity(0.4) : Colors.white.withOpacity(0.15)),
             blurRadius: orb.isIgnited ? 25 : 10,
             spreadRadius: orb.isIgnited ? 3 : 0,
           ),
           if (orb.isIgnited)
-            const BoxShadow(color: Colors.white, blurRadius: 30, spreadRadius: 5),
+            BoxShadow(color: Colors.orange.withOpacity(0.5), blurRadius: 30, spreadRadius: 5),
         ],
       ),
       child: ClipOval(
@@ -533,8 +533,8 @@ class StardustPainter extends CustomPainter {
       final age = now.difference(p1.timestamp).inMilliseconds;
       final opacity = (1.0 - (age / 800.0)).clamp(0.0, 1.0);
       if (opacity <= 0 || (p1.position - p2.position).distance > 100) continue;
-      paint.color = const Color(0xFFFFD700).withOpacity(opacity);
-      final glowPaint = Paint()..color = const Color(0xFFFFD700).withOpacity(opacity * 0.3)..strokeWidth = 10.0..strokeCap = StrokeCap.round..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0);
+      paint.color = const Color(0xFFFF7043).withOpacity(opacity);
+      final glowPaint = Paint()..color = const Color(0xFFFF7043).withOpacity(opacity * 0.35)..strokeWidth = 10.0..strokeCap = StrokeCap.round..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0);
       canvas.drawLine(p1.position, p2.position, glowPaint);
       canvas.drawLine(p1.position, p2.position, paint);
     }

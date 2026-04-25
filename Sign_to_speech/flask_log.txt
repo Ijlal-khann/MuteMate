@@ -1,0 +1,23 @@
+[server] Loading static letter + digit models...
+INFO: Created TensorFlow Lite XNNPACK delegate for CPU.
+W0000 00:00:1777116946.357123   18824 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+W0000 00:00:1777116946.367500   18824 inference_feedback_manager.cc:121] Feedback manager requires a model with a single signature inference. Disabling support for feedback tensors.
+[server] Static models loaded. Ready on /predict.
+[server] Dynamic LSTM model loaded. Ready on /predict_dynamic.
+ * Serving Flask app 'app'
+ * Debug mode: off
+WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.18.8:5000
+Press CTRL+C to quit
+127.0.0.1 - - [25/Apr/2026 16:40:17] "OPTIONS /predict_dynamic HTTP/1.1" 200 -
+127.0.0.1 - - [25/Apr/2026 16:40:17] "POST /predict_dynamic HTTP/1.1" 200 -
+127.0.0.1 - - [25/Apr/2026 16:40:48] "OPTIONS /predict_dynamic HTTP/1.1" 200 -
+127.0.0.1 - - [25/Apr/2026 16:40:49] "POST /predict_dynamic HTTP/1.1" 200 -
+127.0.0.1 - - [25/Apr/2026 16:41:40] "OPTIONS /predict_dynamic HTTP/1.1" 200 -
+127.0.0.1 - - [25/Apr/2026 16:41:40] "POST /predict_dynamic HTTP/1.1" 200 -
+127.0.0.1 - - [25/Apr/2026 16:45:28] "OPTIONS /predict_dynamic HTTP/1.1" 200 -
+127.0.0.1 - - [25/Apr/2026 16:45:28] "POST /predict_dynamic HTTP/1.1" 200 -
+127.0.0.1 - - [25/Apr/2026 16:46:03] "OPTIONS /predict_dynamic HTTP/1.1" 200 -
+127.0.0.1 - - [25/Apr/2026 16:46:03] "POST /predict_dynamic HTTP/1.1" 200 -

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:mutemate/services/auth_service.dart';
 import 'package:mutemate/services/supabase_service.dart';
-import 'package:mutemate/utils/responsive_helper.dart';
 
 class SignUpScreen extends StatefulWidget {
   static const String routeName = '/sign-up';
@@ -13,13 +12,16 @@ class SignUpScreen extends StatefulWidget {
 }
 
 class _SignUpScreenState extends State<SignUpScreen> {
+  static const Color _navy = Color(0xFF1E3A8A);
+  static const Color _navyLight = Color(0xFFEFF6FF);
+
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
-  final _usernameController = TextEditingController(); // For children only
+  final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
-  final _childEmailController = TextEditingController(); // For parents only
+  final _childEmailController = TextEditingController();
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _isCheckingUsername = false;
@@ -32,7 +34,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
   @override
   void initState() {
     super.initState();
-    // Re-validate confirm password when password changes
     _passwordController.addListener(() {
       if (_confirmPasswordController.text.isNotEmpty) {
         _formKey.currentState?.validate();
@@ -51,230 +52,135 @@ class _SignUpScreenState extends State<SignUpScreen> {
     super.dispose();
   }
 
-  // Email validation regex
   bool _isValidEmail(String email) {
-    final emailRegex = RegExp(
-      r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
-    );
-    return emailRegex.hasMatch(email);
+    return RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$').hasMatch(email);
   }
 
-  // Password strength validation
   String? _validatePassword(String? value) {
-    if (value == null || value.isEmpty) {
-      return 'Password is required';
-    }
-    if (value.length < 6) {
-      return 'Password must be at least 6 characters';
-    }
-    if (value.length > 128) {
-      return 'Password must be less than 128 characters';
-    }
-    // Optional: Check for at least one letter and one number
-    if (!RegExp(r'[A-Za-z]').hasMatch(value)) {
-      return 'Password must contain at least one letter';
-    }
+    if (value == null || value.isEmpty) return 'Password is required';
+    if (value.length < 6) return 'At least 6 characters required';
+    if (value.length > 128) return 'Too long (max 128 characters)';
+    if (!RegExp(r'[A-Za-z]').hasMatch(value)) return 'Must contain at least one letter';
     return null;
   }
 
-  // Check if username is available (for children)
   Future<void> _checkUsername(String username) async {
-    if (username.isEmpty) {
-      return;
-    }
-
-    // Normalize username for comparison
-    final normalizedUsername = username.trim().toLowerCase();
-
-    // Don't check the same username twice
-    if (normalizedUsername == _lastCheckedUsername?.toLowerCase()) {
-      return;
-    }
-
+    if (username.isEmpty) return;
+    final normalized = username.trim().toLowerCase();
+    if (normalized == _lastCheckedUsername?.toLowerCase()) return;
     setState(() {
       _isCheckingUsername = true;
       _usernameError = null;
       _lastCheckedUsername = username.trim();
     });
-
     try {
       final isAvailable = await SupabaseService.isUsernameAvailable(username.trim());
       if (mounted) {
         setState(() {
           _isCheckingUsername = false;
-          if (!isAvailable) {
-            _usernameError = 'This username is already taken. Please choose a different username.';
-          }
+          if (!isAvailable) _usernameError = 'Username already taken. Please choose another.';
         });
-        // Re-validate the form
         _formKey.currentState?.validate();
       }
     } catch (e) {
       if (mounted) {
         setState(() {
           _isCheckingUsername = false;
-          _usernameError = 'Unable to verify username. Please check your connection and try again.';
-          _lastCheckedUsername = null; // Allow retry
+          _usernameError = 'Unable to verify username. Check your connection.';
+          _lastCheckedUsername = null;
         });
       }
     }
   }
 
-  // Check if child email exists (for parents) - reverted from username
   Future<void> _checkChildEmail(String email) async {
-    if (email.isEmpty || !_isValidEmail(email)) {
-      return;
-    }
-
-    // Normalize email for comparison
-    final normalizedEmail = email.trim().toLowerCase();
-
-    // Don't check the same email twice
-    if (normalizedEmail == _lastCheckedEmail?.toLowerCase()) {
-      return;
-    }
-
+    if (email.isEmpty || !_isValidEmail(email)) return;
+    final normalized = email.trim().toLowerCase();
+    if (normalized == _lastCheckedEmail?.toLowerCase()) return;
     setState(() {
       _isCheckingChildEmail = true;
       _childEmailError = null;
       _lastCheckedEmail = email.trim();
     });
-
     try {
-      // Use normalized email for checking
       final childExists = await SupabaseService.childEmailExists(email.trim());
       if (mounted) {
         setState(() {
           _isCheckingChildEmail = false;
           if (!childExists) {
-            _childEmailError = 'This child email is not registered. Please ensure your child has signed up first.';
+            _childEmailError =
+                'Child email not found. Ensure your child has signed up first.';
           }
         });
-        // Re-validate the form
         _formKey.currentState?.validate();
       }
     } catch (e) {
       if (mounted) {
         setState(() {
           _isCheckingChildEmail = false;
-          _childEmailError = 'Unable to verify child email. Please check your connection and try again.';
-          _lastCheckedEmail = null; // Allow retry
+          _childEmailError = 'Unable to verify child email. Check your connection.';
+          _lastCheckedEmail = null;
         });
       }
     }
   }
 
   void _submitForm() async {
-    // Get the role from route arguments
     final role = ModalRoute.of(context)!.settings.arguments as String? ?? 'child';
-    
-    // Validate form for all users
     if (!_formKey.currentState!.validate()) return;
-    
-    // For children, validate username is provided and available
+
     if (role == 'child') {
       final username = _usernameController.text.trim();
       if (username.isEmpty) {
-        if (mounted) {
-          setState(() {
-            _usernameError = 'Username is required';
-          });
-          _formKey.currentState?.validate();
-        }
+        setState(() => _usernameError = 'Username is required');
+        _formKey.currentState?.validate();
         return;
       }
-      
-      // Verify username is available before submitting
       final isAvailable = await SupabaseService.isUsernameAvailable(username);
       if (!isAvailable) {
-        if (mounted) {
-          setState(() {
-            _usernameError = 'This username is already taken. Please choose a different username.';
-          });
-          _formKey.currentState?.validate();
-        }
+        setState(() => _usernameError = 'Username already taken.');
+        _formKey.currentState?.validate();
         return;
       }
     }
-    
-    // For parents, child email is MANDATORY - verify it exists before submitting
+
     if (role == 'parent') {
       final childEmail = _childEmailController.text.trim();
-      
-      // Ensure child email is provided
       if (childEmail.isEmpty) {
-        if (mounted) {
-          setState(() {
-            _childEmailError = 'Child email is required. Please enter the email your child used to register.';
-          });
-          _formKey.currentState?.validate();
-        }
+        setState(() => _childEmailError = 'Child email is required.');
+        _formKey.currentState?.validate();
         return;
       }
-      
-      // Validate email format
       if (!_isValidEmail(childEmail)) {
-        if (mounted) {
-          setState(() {
-            _childEmailError = 'Please enter a valid child email address.';
-          });
-          _formKey.currentState?.validate();
-        }
+        setState(() => _childEmailError = 'Enter a valid child email.');
+        _formKey.currentState?.validate();
         return;
       }
-      
-      // Verify child email exists in database
       try {
         final childExists = await SupabaseService.childEmailExists(childEmail);
         if (!childExists) {
-          if (mounted) {
-            setState(() {
-              _childEmailError = 'This child email is not registered. Please ensure your child has signed up first with this email address.';
-            });
-            _formKey.currentState?.validate();
-          }
+          setState(() => _childEmailError =
+              'Child email not registered. Ensure your child signed up first.');
+          _formKey.currentState?.validate();
           return;
         }
       } catch (e) {
-        // If validation fails, don't allow registration
-        if (mounted) {
-          setState(() {
-            _childEmailError = 'Unable to verify child email. Please check your connection and try again.';
-          });
-          _formKey.currentState?.validate();
-        }
+        setState(() => _childEmailError = 'Unable to verify child email.');
+        _formKey.currentState?.validate();
         return;
       }
     }
-    
-    // For admins, no additional validation needed (they just need email, name, password)
 
-    // Show loading indicator
     if (!mounted) return;
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (context) => const Center(child: CircularProgressIndicator()),
     );
-    
-    // For all users, use the email they provided (no auto-generation)
-    final email = _emailController.text.trim();
-    
-    // Sign up with Supabase
-    // For parents, childEmail is mandatory - ensure it's provided
+
     final childEmail = role == 'parent' ? _childEmailController.text.trim() : null;
-    if (role == 'parent' && (childEmail == null || childEmail.isEmpty)) {
-      if (mounted) {
-        setState(() {
-          _childEmailError = 'Child email is required. Please enter the email your child used to register.';
-        });
-        _formKey.currentState?.validate();
-      }
-      return;
-    }
-    
     final result = await AuthService.signUp(
-      email: email,
+      email: _emailController.text.trim(),
       password: _passwordController.text,
       name: _nameController.text.trim(),
       role: role,
@@ -282,7 +188,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
       childEmail: childEmail,
     );
 
-    // Close loading dialog
     if (mounted) Navigator.of(context).pop();
 
     if (mounted) {
@@ -293,14 +198,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
             backgroundColor: Colors.green,
           ),
         );
-        Navigator.of(context).pop(); // Go back to the login screen
+        Navigator.of(context).pop();
       } else {
-        // Show detailed error message
-        final errorMessage = result['message'] as String;
-        
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(errorMessage),
+            content: Text(result['message'] as String),
             backgroundColor: Colors.red,
             duration: const Duration(seconds: 5),
             action: SnackBarAction(
@@ -316,302 +218,273 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Determine the role passed from the login screen or smart role setup
-    final route = ModalRoute.of(context);
-    final role = (route?.settings.arguments as String?) ?? 'child';
+    final role = (ModalRoute.of(context)?.settings.arguments as String?) ?? 'child';
     final isParent = role == 'parent';
     final isAdmin = role == 'admin';
-
-    // Set theme colors based on role
-    final Color primaryColor = isAdmin 
-        ? Colors.grey.shade700 
-        : (isParent ? Colors.indigo.shade400 : const Color(0xFF64B5F6));
-    final String title = isAdmin 
-        ? 'Create Admin Account' 
+    final String title = isAdmin
+        ? 'Create Admin Account'
         : (isParent ? 'Create Parent Account' : 'Create Your Account');
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF0F4F8),
+      backgroundColor: Colors.white,
       appBar: AppBar(
+        backgroundColor: _navy,
+        foregroundColor: Colors.white,
+        elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Text(title, style: GoogleFonts.nunito(fontWeight: FontWeight.bold)),
-        backgroundColor: primaryColor,
-        foregroundColor: Colors.white,
+        title: Text(
+          title,
+          style: GoogleFonts.nunito(fontWeight: FontWeight.bold, fontSize: 18),
+        ),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.only(
+            bottomLeft: Radius.circular(20),
+            bottomRight: Radius.circular(20),
+          ),
+        ),
       ),
       body: SingleChildScrollView(
-        padding: ResponsiveHelper.responsivePadding(context),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildTextFormField(
-                controller: _nameController,
-                labelText: 'Full Name',
-                icon: Icons.person_outline,
-                activeColor: primaryColor,
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Full name is required';
-                  }
-                  if (value.trim().length < 2) {
-                    return 'Name must be at least 2 characters';
-                  }
-                  if (value.trim().length > 100) {
-                    return 'Name must be less than 100 characters';
-                  }
-                  // Check for valid name (letters, spaces, hyphens, apostrophes)
-                  if (!RegExp(r"^[a-zA-Z\s'-]+$").hasMatch(value.trim())) {
-                    return 'Name can only contain letters, spaces, hyphens, and apostrophes';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              // Email field for all users (children, parents, admins)
-              _buildTextFormField(
-                controller: _emailController,
-                labelText: 'Email',
-                icon: Icons.email_outlined,
-                activeColor: primaryColor,
-                keyboardType: TextInputType.emailAddress,
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Email is required';
-                  }
-                  final email = value.trim();
-                  if (!_isValidEmail(email)) {
-                    return 'Please enter a valid email address';
-                  }
-                  if (email.length > 255) {
-                    return 'Email must be less than 255 characters';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-              // Username field for children only (for login)
-              if (role == 'child') ...[
-                _buildTextFormField(
-                  controller: _usernameController,
-                  labelText: 'Username',
-                  icon: Icons.alternate_email,
-                  activeColor: primaryColor,
-                  keyboardType: TextInputType.text,
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Username is required';
-                    }
-                    final username = value.trim();
-                    if (username.length < 3) {
-                      return 'Username must be at least 3 characters';
-                    }
-                    if (username.length > 20) {
-                      return 'Username must be less than 20 characters';
-                    }
-                    // Username can only contain letters, numbers, and underscores
-                    if (!RegExp(r'^[a-zA-Z0-9_]+$').hasMatch(username)) {
-                      return 'Username can only contain letters, numbers, and underscores';
-                    }
-                    // Show async validation error if exists
-                    if (_usernameError != null) {
-                      return _usernameError;
-                    }
-                    return null;
-                  },
-                  onChanged: (value) {
-                    // Clear error when user types
-                    if (_usernameError != null) {
-                      setState(() {
-                        _usernameError = null;
-                        _lastCheckedUsername = null;
-                      });
-                    }
-                    // Debounced check - wait 1.5 seconds after user stops typing
-                    Future.delayed(const Duration(milliseconds: 1500), () {
-                      if (mounted && 
-                          value.trim().toLowerCase() == _usernameController.text.trim().toLowerCase() &&
-                          value.trim().isNotEmpty &&
-                          value.trim().length >= 3 &&
-                          value.trim().toLowerCase() != _lastCheckedUsername?.toLowerCase()) {
-                        _checkUsername(value.trim());
-                      }
-                    });
-                  },
-                  suffixIcon: _isCheckingUsername
-                      ? const Padding(
-                          padding: EdgeInsets.all(12.0),
-                          child: SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        )
-                      : _usernameController.text.isNotEmpty &&
-                              _usernameError == null &&
-                              _usernameController.text.trim().length >= 3
-                          ? Icon(
-                              Icons.check_circle,
-                              color: Colors.green,
-                              size: 24,
-                            )
-                          : null,
-                  helperText: 'Choose a unique username for logging in (3-20 characters, letters, numbers, and underscores only)',
-                ),
-                const SizedBox(height: 16),
-              ],
-              // Child email field for parents (reverted from username)
-              if (isParent) ...[
-                _buildTextFormField(
-                  controller: _childEmailController,
-                  labelText: "Your Child's Email",
-                  icon: Icons.child_care_outlined,
-                  activeColor: primaryColor,
-                  keyboardType: TextInputType.emailAddress,
-                  validator: (value) {
-                    // Child email is MANDATORY for parents
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Child email is required. Please enter the email your child used to register.';
-                    }
-                    final email = value.trim();
-                    if (!_isValidEmail(email)) {
-                      return 'Please enter a valid child email address';
-                    }
-                    // Check if child email is same as parent email
-                    if (email.toLowerCase() == _emailController.text.trim().toLowerCase()) {
-                      return 'Child email cannot be the same as your email';
-                    }
-                    // Show async validation error if exists (child not found in database)
-                    if (_childEmailError != null) {
-                      return _childEmailError;
-                    }
-                    return null;
-                  },
-                  onChanged: (value) {
-                    // Clear error when user types
-                    if (_childEmailError != null) {
-                      setState(() {
-                        _childEmailError = null;
-                        _lastCheckedEmail = null;
-                      });
-                    }
-                    // Debounced check - wait 1.5 seconds after user stops typing
-                    Future.delayed(const Duration(milliseconds: 1500), () {
-                      if (mounted && 
-                          value.trim().toLowerCase() == _childEmailController.text.trim().toLowerCase() &&
-                          value.trim().isNotEmpty &&
-                          _isValidEmail(value.trim()) &&
-                          value.trim().toLowerCase() != _lastCheckedEmail?.toLowerCase()) {
-                        _checkChildEmail(value.trim());
-                      }
-                    });
-                  },
-                  suffixIcon: _isCheckingChildEmail
-                      ? const Padding(
-                          padding: EdgeInsets.all(12.0),
-                          child: SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                        )
-                      : _childEmailController.text.isNotEmpty &&
-                              _childEmailError == null &&
-                              _isValidEmail(_childEmailController.text.trim())
-                          ? Icon(
-                              Icons.check_circle,
-                              color: Colors.green,
-                              size: 24,
-                            )
-                          : null,
-                  helperText: 'Enter the email your child used to register. This email must already exist in the system.',
-                ),
-                const SizedBox(height: 16),
-              ],
-              _buildTextFormField(
-                controller: _passwordController,
-                labelText: 'Password',
-                icon: Icons.lock_outline,
-                activeColor: primaryColor,
-                isPassword: true,
-                obscureText: _obscurePassword,
-                suffixIcon: IconButton(
-                  icon: Icon(
-                    _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                    color: Colors.grey[600],
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 8),
+            // Form card
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: const Color(0xFFE2E8F0)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.05),
+                    blurRadius: 20,
+                    offset: const Offset(0, 4),
                   ),
-                  onPressed: () {
-                    setState(() {
-                      _obscurePassword = !_obscurePassword;
-                    });
-                  },
-                ),
-                validator: _validatePassword,
-                helperText: 'Must be at least 6 characters with at least one letter',
+                ],
               ),
-              const SizedBox(height: 16),
-              _buildTextFormField(
-                controller: _confirmPasswordController,
-                labelText: 'Confirm Password',
-                icon: Icons.lock_outline,
-                activeColor: primaryColor,
-                isPassword: true,
-                obscureText: _obscureConfirmPassword,
-                suffixIcon: IconButton(
-                  icon: Icon(
-                    _obscureConfirmPassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-                    color: Colors.grey[600],
-                  ),
-                  onPressed: () {
-                    setState(() {
-                      _obscureConfirmPassword = !_obscureConfirmPassword;
-                    });
-                  },
+              child: Form(
+                key: _formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildField(
+                      controller: _nameController,
+                      label: 'Full Name',
+                      icon: Icons.person_outline,
+                      validator: (v) {
+                        if (v == null || v.trim().isEmpty) return 'Full name is required';
+                        if (v.trim().length < 2) return 'At least 2 characters';
+                        if (!RegExp(r"^[a-zA-Z\s'-]+$").hasMatch(v.trim())) {
+                          return 'Letters, spaces, hyphens and apostrophes only';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    _buildField(
+                      controller: _emailController,
+                      label: 'Email',
+                      icon: Icons.email_outlined,
+                      keyboardType: TextInputType.emailAddress,
+                      validator: (v) {
+                        if (v == null || v.trim().isEmpty) return 'Email is required';
+                        if (!_isValidEmail(v.trim())) return 'Enter a valid email';
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    if (role == 'child') ...[
+                      _buildField(
+                        controller: _usernameController,
+                        label: 'Username',
+                        icon: Icons.alternate_email,
+                        helperText:
+                            '3–20 characters, letters, numbers and underscores only',
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) return 'Username is required';
+                          if (v.trim().length < 3) return 'At least 3 characters';
+                          if (v.trim().length > 20) return 'Max 20 characters';
+                          if (!RegExp(r'^[a-zA-Z0-9_]+$').hasMatch(v.trim())) {
+                            return 'Letters, numbers and underscores only';
+                          }
+                          if (_usernameError != null) return _usernameError;
+                          return null;
+                        },
+                        onChanged: (v) {
+                          if (_usernameError != null) {
+                            setState(() {
+                              _usernameError = null;
+                              _lastCheckedUsername = null;
+                            });
+                          }
+                          Future.delayed(const Duration(milliseconds: 1500), () {
+                            if (mounted &&
+                                v.trim().toLowerCase() ==
+                                    _usernameController.text.trim().toLowerCase() &&
+                                v.trim().isNotEmpty &&
+                                v.trim().length >= 3 &&
+                                v.trim().toLowerCase() !=
+                                    _lastCheckedUsername?.toLowerCase()) {
+                              _checkUsername(v.trim());
+                            }
+                          });
+                        },
+                        suffixIcon: _isCheckingUsername
+                            ? const Padding(
+                                padding: EdgeInsets.all(12),
+                                child: SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                ),
+                              )
+                            : (_usernameController.text.isNotEmpty &&
+                                    _usernameError == null &&
+                                    _usernameController.text.trim().length >= 3
+                                ? const Icon(Icons.check_circle, color: Colors.green, size: 22)
+                                : null),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    if (isParent) ...[
+                      _buildField(
+                        controller: _childEmailController,
+                        label: "Your Child's Email",
+                        icon: Icons.child_care_outlined,
+                        keyboardType: TextInputType.emailAddress,
+                        helperText:
+                            'Enter the email your child used to register.',
+                        validator: (v) {
+                          if (v == null || v.trim().isEmpty) {
+                            return 'Child email is required';
+                          }
+                          if (!_isValidEmail(v.trim())) return 'Enter a valid child email';
+                          if (v.trim().toLowerCase() ==
+                              _emailController.text.trim().toLowerCase()) {
+                            return 'Child email cannot be the same as your email';
+                          }
+                          if (_childEmailError != null) return _childEmailError;
+                          return null;
+                        },
+                        onChanged: (v) {
+                          if (_childEmailError != null) {
+                            setState(() {
+                              _childEmailError = null;
+                              _lastCheckedEmail = null;
+                            });
+                          }
+                          Future.delayed(const Duration(milliseconds: 1500), () {
+                            if (mounted &&
+                                v.trim().toLowerCase() ==
+                                    _childEmailController.text.trim().toLowerCase() &&
+                                v.trim().isNotEmpty &&
+                                _isValidEmail(v.trim()) &&
+                                v.trim().toLowerCase() !=
+                                    _lastCheckedEmail?.toLowerCase()) {
+                              _checkChildEmail(v.trim());
+                            }
+                          });
+                        },
+                        suffixIcon: _isCheckingChildEmail
+                            ? const Padding(
+                                padding: EdgeInsets.all(12),
+                                child: SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                ),
+                              )
+                            : (_childEmailController.text.isNotEmpty &&
+                                    _childEmailError == null &&
+                                    _isValidEmail(_childEmailController.text.trim())
+                                ? const Icon(Icons.check_circle, color: Colors.green, size: 22)
+                                : null),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    _buildField(
+                      controller: _passwordController,
+                      label: 'Password',
+                      icon: Icons.lock_outline,
+                      obscureText: _obscurePassword,
+                      helperText: 'At least 6 characters with one letter',
+                      validator: _validatePassword,
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          color: Colors.grey[500],
+                          size: 20,
+                        ),
+                        onPressed: () =>
+                            setState(() => _obscurePassword = !_obscurePassword),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    _buildField(
+                      controller: _confirmPasswordController,
+                      label: 'Confirm Password',
+                      icon: Icons.lock_outline,
+                      obscureText: _obscureConfirmPassword,
+                      validator: (v) {
+                        if (v == null || v.isEmpty) return 'Please confirm your password';
+                        if (v != _passwordController.text) return 'Passwords do not match';
+                        return null;
+                      },
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscureConfirmPassword
+                              ? Icons.visibility_outlined
+                              : Icons.visibility_off_outlined,
+                          color: Colors.grey[500],
+                          size: 20,
+                        ),
+                        onPressed: () => setState(
+                            () => _obscureConfirmPassword = !_obscureConfirmPassword),
+                      ),
+                    ),
+                  ],
                 ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please confirm your password';
-                  }
-                  if (value != _passwordController.text) {
-                    return 'Passwords do not match';
-                  }
-                  return null;
-                },
               ),
-              const SizedBox(height: 32),
-              SizedBox(
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: _submitForm,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryColor,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              height: 52,
+              child: ElevatedButton(
+                onPressed: _submitForm,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _navy,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  child: Text(
-                    'Sign Up',
-                    style: GoogleFonts.nunito(fontSize: 16, fontWeight: FontWeight.bold),
-                  ),
+                  elevation: 2,
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                ),
+                child: Text(
+                  'Sign Up',
+                  style: GoogleFonts.nunito(fontSize: 16, fontWeight: FontWeight.bold),
                 ),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 32),
+          ],
         ),
       ),
     );
   }
 
-  // Reusable text form field widget
-  Widget _buildTextFormField({
+  Widget _buildField({
     required TextEditingController controller,
-    required String labelText,
+    required String label,
     required IconData icon,
-    required Color activeColor,
     TextInputType? keyboardType,
-    bool isPassword = false,
     bool obscureText = false,
     Widget? suffixIcon,
     String? Function(String?)? validator,
@@ -620,42 +493,43 @@ class _SignUpScreenState extends State<SignUpScreen> {
   }) {
     return TextFormField(
       controller: controller,
-      obscureText: isPassword ? obscureText : false,
+      obscureText: obscureText,
       keyboardType: keyboardType,
       textInputAction: TextInputAction.next,
       validator: validator,
       onChanged: onChanged,
-      onFieldSubmitted: (value) {
-        // For username field, check availability when user presses enter
-        if (labelText == "Username" && value.isNotEmpty && value.length >= 3) {
-          _checkUsername(value);
-        } else if (labelText.contains("Child's Email") && value.isNotEmpty) {
-          _checkChildEmail(value);
-        }
+      onFieldSubmitted: (v) {
+        if (label == 'Username' && v.isNotEmpty && v.length >= 3) _checkUsername(v);
+        if (label.contains("Child's Email") && v.isNotEmpty) _checkChildEmail(v);
       },
+      style: GoogleFonts.nunito(fontSize: 15, color: const Color(0xFF1E293B)),
       decoration: InputDecoration(
-        labelText: labelText,
+        labelText: label,
         helperText: helperText,
         helperMaxLines: 2,
-        prefixIcon: Icon(icon, color: activeColor),
+        labelStyle: GoogleFonts.nunito(color: const Color(0xFF94A3B8), fontSize: 14),
+        prefixIcon: Icon(icon, color: _navy, size: 20),
         suffixIcon: suffixIcon,
+        filled: true,
+        fillColor: _navyLight,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey[300]!),
+          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: activeColor, width: 2),
+          borderSide: const BorderSide(color: _navy, width: 2),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Colors.red, width: 2),
+          borderSide: const BorderSide(color: Colors.red, width: 1.5),
         ),
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: const BorderSide(color: Colors.red, width: 2),
         ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       ),
     );
   }
