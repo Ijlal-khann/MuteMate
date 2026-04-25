@@ -200,16 +200,16 @@ class _LoginScreenState extends State<LoginScreen> {
             left: -10,
             bottom: -20,
             child: Image.asset(
-              'assets/dashboard/fox_mascot.png',
-              height: 120,
+              'assets/dashboard/foxie_thumbs_up.png', // Swapped to 3D Foxie
+              height: 140, // Slightly larger
             ).animate().slideX(begin: -1, end: 0, duration: 800.ms, curve: Curves.elasticOut),
           ),
           Positioned(
             right: -10,
             bottom: -15,
             child: Image.asset(
-              'assets/dashboard/robot_mascot.png',
-              height: 110,
+              'assets/dashboard/foxie_shy.png',
+              height: 130, // Increased from 110
             ).animate().slideX(begin: 1, end: 0, duration: 800.ms, curve: Curves.elasticOut, delay: 200.ms),
           ),
           

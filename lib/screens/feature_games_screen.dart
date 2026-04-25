@@ -54,7 +54,7 @@ class FeatureGamesScreen extends StatelessWidget {
                         title: 'Celestial Connection',
                         score: '950 pts',
                         imageAsset: 'assets/dashboard/celestial.png',
-                        mascotAsset: 'assets/dashboard/fox_mascot.png',
+                        mascotAsset: 'assets/dashboard/foxie_thumbs_up.png',
                         mascotAlignment: Alignment.topRight,
                         onTap: () => Navigator.pushNamed(context, StellarMapScreen.routeName),
                         isLeft: true,
@@ -67,7 +67,7 @@ class FeatureGamesScreen extends StatelessWidget {
                         title: 'Sign Match Battle',
                         score: '1200 pts',
                         imageAsset: 'assets/dashboard/sign_matcher.png',
-                        mascotAsset: 'assets/dashboard/robot_mascot.png',
+                        mascotAsset: 'assets/dashboard/foxie_clap.png',
                         mascotAlignment: Alignment.bottomLeft,
                         onTap: () => Navigator.pushNamed(context, LevelMapScreen.routeName),
                         isLeft: false,
@@ -164,7 +164,7 @@ class _GameHubState extends State<_GameHub> {
           scale: _isPressed ? 0.92 : 1.0,
           duration: const Duration(milliseconds: 100),
           child: Container(
-            width: 320,
+            width: 380, // Increased width from 320
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Stack(
               clipBehavior: Clip.none,
@@ -193,7 +193,7 @@ class _GameHubState extends State<_GameHub> {
                   children: [
                     // The Game Poster
                     Container(
-                      height: 180,
+                      height: 220, // Increased height from 180
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(30),
                         border: Border.all(color: Colors.white.withOpacity(0.2), width: 2),
@@ -248,7 +248,7 @@ class _GameHubState extends State<_GameHub> {
                   left: widget.mascotAlignment == Alignment.bottomLeft ? -40 : null,
                   child: Image.asset(
                     widget.mascotAsset,
-                    width: 100,
+                    width: 130, // Increased mascot size
                   ).animate(onPlay: (c) => c.repeat(reverse: true))
                    .shimmer(duration: 3000.ms, color: Colors.white24)
                    .slideY(begin: 0, end: 0.1, duration: 2000.ms),
